@@ -3,7 +3,7 @@ spring:
     name: user-service
 
   datasource:
-    url: ${DATABASE_URL}
+    url: jdbc:${DATABASE_URL}?sslmode=require
     driver-class-name: org.postgresql.Driver
 
   jpa:
