@@ -1,0 +1,98 @@
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      routes:
+        # User Service - public auth endpoints
+        - id: user-service-auth
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/auth/**
+
+        # User Service - protected endpoints
+        - id: user-service
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - JwtAuthFilter
+
+        # Product Service - public read
+        - id: product-service-public
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/products/**
+            - Method=GET
+
+        # Product Service - protected write (admin)
+        - id: product-service-write
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/products/**
+            - Method=POST,PUT,DELETE
+          filters:
+            - JwtAuthFilter
+
+        # Category Service - public read
+        - id: category-service-public
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/categories/**
+            - Method=GET
+
+        # Category Service - protected write (admin)
+        - id: category-service-write
+          uri: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/categories/**
+            - Method=POST,PUT,DELETE
+          filters:
+            - JwtAuthFilter
+
+        # Cart Service - all protected
+        - id: cart-service
+          uri: ${CART_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - JwtAuthFilter
+
+        # Order Service - all protected
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - JwtAuthFilter
+
+      # Global CORS
+      globalcors:
+        corsConfigurations:
+          "[/**]":
+            allowedOrigins:
+              - http://localhost:3000
+              - ${FRONTEND_URL:https://miyomart.vercel.app}
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: miyomart-super-secret-key-please-change-in-production-min-256-bits
+
+logging:
+  level:
+    com.miyomart: DEBUG
+    org.springframework.cloud.gateway: INFO

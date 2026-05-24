@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: product-service
+
+  data:
+    mongodb:
+      uri: mongodb+srv://miyomart-user:MiyoMart2024!@cluster0.olv0tgv.mongodb.net/miyomart_products
+
+    redis:
+      host: localhost
+      port: 6379
+
+server:
+  port: 8082
+
+logging:
+  level:
+    com.miyomart: DEBUG

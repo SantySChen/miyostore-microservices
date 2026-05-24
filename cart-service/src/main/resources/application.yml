@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: cart-service
+
+  data:
+    mongodb:
+      uri: mongodb+srv://miyomart-user:MiyoMart2024!@cluster0.olv0tgv.mongodb.net/miyomart_carts
+
+server:
+  port: 8083
+
+product:
+  service:
+    url: http://localhost:8082
+
+logging:
+  level:
+    com.miyomart: DEBUG

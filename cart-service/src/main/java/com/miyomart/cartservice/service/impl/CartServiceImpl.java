@@ -1,0 +1,195 @@
+package com.miyomart.cartservice.service.impl;
+
+import com.miyomart.cartservice.client.ProductServiceClient;
+import com.miyomart.cartservice.dto.AddCartItemRequest;
+import com.miyomart.cartservice.dto.CartResponse;
+import com.miyomart.cartservice.dto.UpdateCartItemRequest;
+import com.miyomart.cartservice.entity.Cart;
+import com.miyomart.cartservice.repository.CartRepository;
+import com.miyomart.cartservice.service.CartService;
+import com.miyomart.common.exception.BusinessException;
+import com.miyomart.common.exception.ResourceNotFoundException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Implementation of CartService.
+ * Fetches real-time price and stock info from product-service via Feign.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CartServiceImpl implements CartService {
+
+    private final CartRepository cartRepository;
+    private final ProductServiceClient productServiceClient;
+
+    @Override
+    public CartResponse getCart(Long userId) {
+        Cart cart = getOrCreateCart(userId);
+        return mapToResponse(cart);
+    }
+
+    @Override
+    public CartResponse addItem(Long userId, AddCartItemRequest request) {
+        // Validate product and SKU exist in product-service
+        ProductServiceClient.ProductResponse product = getProduct(request.getProductId());
+        ProductServiceClient.SkuResponse sku = getSku(product, request.getSkuId());
+
+        // Check if LIMITED_TIME promotion has expired
+        if (!sku.inStock()) {
+            throw new BusinessException("This item is currently out of stock");
+        }
+
+        Cart cart = getOrCreateCart(userId);
+        List<Cart.CartItem> items = cart.getItems();
+
+        // If item already exists, increase quantity
+        Optional<Cart.CartItem> existing = items.stream()
+                .filter(i -> i.getProductId().equals(request.getProductId())
+                        && i.getSkuId().equals(request.getSkuId()))
+                .findFirst();
+
+        if (existing.isPresent()) {
+            existing.get().setQuantity(existing.get().getQuantity() + request.getQuantity());
+        } else {
+            Cart.CartItem newItem = Cart.CartItem.builder()
+                    .productId(request.getProductId())
+                    .skuId(request.getSkuId())
+                    .productName(product.name())
+                    .skuAttributes(sku.attributes())
+                    .imageUrl(sku.imageUrls() != null && !sku.imageUrls().isEmpty()
+                            ? sku.imageUrls().get(0) : null)
+                    .quantity(request.getQuantity())
+                    .build();
+            items.add(newItem);
+        }
+
+        return mapToResponse(cartRepository.save(cart));
+    }
+
+    @Override
+    public CartResponse updateItem(Long userId, String productId, String skuId,
+                                   UpdateCartItemRequest request) {
+        Cart cart = getOrCreateCart(userId);
+
+        cart.getItems().stream()
+                .filter(i -> i.getProductId().equals(productId)
+                        && i.getSkuId().equals(skuId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item", skuId))
+                .setQuantity(request.getQuantity());
+
+        return mapToResponse(cartRepository.save(cart));
+    }
+
+    @Override
+    public CartResponse removeItem(Long userId, String productId, String skuId) {
+        Cart cart = getOrCreateCart(userId);
+
+        boolean removed = cart.getItems().removeIf(
+                i -> i.getProductId().equals(productId) && i.getSkuId().equals(skuId));
+
+        if (!removed) {
+            throw new ResourceNotFoundException("Cart item", skuId);
+        }
+
+        return mapToResponse(cartRepository.save(cart));
+    }
+
+    @Override
+    public void clearCart(Long userId) {
+        Cart cart = getOrCreateCart(userId);
+        cart.setItems(new ArrayList<>());
+        cartRepository.save(cart);
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    private Cart getOrCreateCart(Long userId) {
+        return cartRepository.findByUserId(userId)
+                .orElseGet(() -> cartRepository.save(
+                        Cart.builder().userId(userId).build()));
+    }
+
+    private ProductServiceClient.ProductResponse getProduct(String productId) {
+        try {
+            var response = productServiceClient.getProductById(productId);
+            if (response == null || response.getData() == null) {
+                throw new ResourceNotFoundException("Product", productId);
+            }
+            return response.getData();
+        } catch (ResourceNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to fetch product {}: {}", productId, e.getMessage());
+            throw new BusinessException("Unable to fetch product information");
+        }
+    }
+
+    private ProductServiceClient.SkuResponse getSku(
+            ProductServiceClient.ProductResponse product, String skuId) {
+        return product.skus().stream()
+                .filter(s -> s.skuId().equals(skuId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("SKU", skuId));
+    }
+
+    private CartResponse mapToResponse(Cart cart) {
+        CartResponse response = new CartResponse();
+        response.setCartId(cart.getId());
+        response.setUserId(cart.getUserId());
+
+        List<CartResponse.CartItemResponse> itemResponses = new ArrayList<>();
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        int totalItems = 0;
+
+        for (Cart.CartItem item : cart.getItems()) {
+            CartResponse.CartItemResponse itemResponse = new CartResponse.CartItemResponse();
+            itemResponse.setProductId(item.getProductId());
+            itemResponse.setSkuId(item.getSkuId());
+            itemResponse.setProductName(item.getProductName());
+            itemResponse.setSkuAttributes(item.getSkuAttributes());
+            itemResponse.setImageUrl(item.getImageUrl());
+            itemResponse.setQuantity(item.getQuantity());
+
+            // Fetch real-time price from product-service
+            try {
+                ProductServiceClient.ProductResponse product =
+                        getProduct(item.getProductId());
+                ProductServiceClient.SkuResponse sku = getSku(product, item.getSkuId());
+
+                itemResponse.setOriginalPrice(sku.originalPrice());
+                itemResponse.setEffectivePrice(sku.effectivePrice());
+                itemResponse.setOnPromotion(sku.onPromotion());
+                itemResponse.setInStock(sku.inStock());
+
+                BigDecimal subtotal = sku.effectivePrice()
+                        .multiply(BigDecimal.valueOf(item.getQuantity()));
+                itemResponse.setSubtotal(subtotal);
+                totalPrice = totalPrice.add(subtotal);
+
+            } catch (Exception e) {
+                // Product might be deleted - show item but mark as unavailable
+                log.warn("Cannot fetch price for product {}: {}",
+                        item.getProductId(), e.getMessage());
+                itemResponse.setInStock(false);
+            }
+
+            totalItems += item.getQuantity();
+            itemResponses.add(itemResponse);
+        }
+
+        response.setItems(itemResponses);
+        response.setTotalPrice(totalPrice);
+        response.setTotalItems(totalItems);
+
+        return response;
+    }
+}
