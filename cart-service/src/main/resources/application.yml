@@ -4,15 +4,15 @@ spring:
 
   data:
     mongodb:
-      uri: mongodb+srv://miyomart-user:MiyoMart2024!@cluster0.olv0tgv.mongodb.net/miyomart_carts
+      uri: ${MONGODB_URI}
 
 server:
-  port: 8083
+  port: ${PORT:8083}
 
 product:
   service:
-    url: http://localhost:8082
+    url: ${PRODUCT_SERVICE_URL}
 
 logging:
   level:
-    com.miyomart: DEBUG
+    com.miyomart: INFO

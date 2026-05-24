@@ -3,36 +3,30 @@ spring:
     name: order-service
 
   datasource:
-    url: jdbc:postgresql://dpg-d890lq8js32c73a3aufg-a.oregon-postgres.render.com/miyomart_users_db
-    username: miyomart_users_db_user
-    password: 4YllYIjdmXdNbLxEJCLtdTJuD5VxYgIf
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
-  rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
-
 server:
-  port: 8084
+  port: ${PORT:8084}
 
 cart:
   service:
-    url: http://localhost:8083
+    url: ${CART_SERVICE_URL}
 
 product:
   service:
-    url: http://localhost:8082
+    url: ${PRODUCT_SERVICE_URL}
 
 logging:
   level:
-    com.miyomart: DEBUG
+    com.miyomart: INFO

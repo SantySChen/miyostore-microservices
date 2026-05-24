@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local environment files
+application-local.yml
+**/application-local.yml
+
+# Docker
+.dockerignore
