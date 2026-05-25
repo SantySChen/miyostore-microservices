@@ -31,6 +31,8 @@ public class Product {
     @TextIndexed
     private String name;
 
+    private String brand;
+
     private String description;
 
     @Indexed
@@ -52,6 +54,10 @@ public class Product {
 
     @Builder.Default
     private Boolean active = true;
+
+    @Builder.Default
+    @Indexed
+    private Boolean hasActivePromotion = false;
 
     @CreatedDate
     private LocalDateTime createdAt;

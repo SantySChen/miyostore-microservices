@@ -17,6 +17,7 @@ public class ProductResponse {
 
     private String id;
     private String name;
+    private String brand;
     private String description;
     private String categoryId;
     private List<String> tags;
@@ -25,6 +26,7 @@ public class ProductResponse {
     private String externalUrl;
     private List<SkuResponse> skus;
     private Boolean active;
+    private Boolean hasActivePromotion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

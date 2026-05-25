@@ -95,6 +95,7 @@ public class ProductServiceImpl implements ProductService {
 
         return Product.builder()
                 .name(request.getName())
+                .brand(request.getBrand())
                 .description(request.getDescription())
                 .categoryId(request.getCategoryId())
                 .tags(request.getTags())
@@ -102,6 +103,7 @@ public class ProductServiceImpl implements ProductService {
                 .attributeKeys(request.getAttributeKeys())
                 .externalUrl(request.getExternalUrl())
                 .skus(skus)
+                .hasActivePromotion(hasAnyActivePromotion(skus, LocalDateTime.now()))
                 .build();
     }
 
@@ -120,6 +122,7 @@ public class ProductServiceImpl implements ProductService {
         ProductResponse response = new ProductResponse();
         response.setId(product.getId());
         response.setName(product.getName());
+        response.setBrand(product.getBrand());
         response.setDescription(product.getDescription());
         response.setCategoryId(product.getCategoryId());
         response.setTags(product.getTags());
@@ -127,6 +130,7 @@ public class ProductServiceImpl implements ProductService {
         response.setAttributeKeys(product.getAttributeKeys());
         response.setExternalUrl(product.getExternalUrl());
         response.setActive(product.getActive());
+        response.setHasActivePromotion(Boolean.TRUE.equals(product.getHasActivePromotion()));
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());
 
@@ -136,6 +140,19 @@ public class ProductServiceImpl implements ProductService {
         response.setSkus(skuResponses);
 
         return response;
+    }
+
+    private boolean hasAnyActivePromotion(List<Product.Sku> skus, LocalDateTime now) {
+        return skus != null && skus.stream().anyMatch(sku -> isPromotionActive(sku.getPromotion(), now));
+    }
+
+    private boolean isPromotionActive(Product.Promotion promo, LocalDateTime now) {
+        return promo != null
+                && Boolean.TRUE.equals(promo.getAvailable())
+                && promo.getStartTime() != null
+                && promo.getEndTime() != null
+                && now.isAfter(promo.getStartTime())
+                && now.isBefore(promo.getEndTime());
     }
 
     private ProductResponse.SkuResponse mapToSkuResponse(Product.Sku sku) {

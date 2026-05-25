@@ -18,6 +18,8 @@ public class ProductRequest {
     @NotBlank(message = "Product name is required")
     private String name;
 
+    private String brand;
+
     private String description;
 
     @NotBlank(message = "Category is required")
