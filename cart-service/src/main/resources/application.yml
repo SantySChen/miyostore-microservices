@@ -15,4 +15,4 @@ product:
 
 logging:
   level:
-    com.miyomart: INFO
+    com.miyostore: INFO

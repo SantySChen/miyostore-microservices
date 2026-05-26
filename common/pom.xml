@@ -6,13 +6,13 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.miyomart</groupId>
-        <artifactId>miyomart-microservices</artifactId>
+        <groupId>com.miyostore</groupId>
+        <artifactId>miyostore-microservices</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>common</artifactId>
-    <name>MiyoMart Common</name>
+    <name>MiyoStore Common</name>
 
     <dependencies>
         <dependency>

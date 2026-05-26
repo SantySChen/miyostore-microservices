@@ -16,14 +16,38 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
+  mail:
+    # Resend SMTP relay – host and username are fixed, only API key changes
+    host: smtp.resend.com
+    port: 465
+    username: resend                  # Always "resend" for Resend SMTP
+    password: ${RESEND_API_KEY}       # Your Resend API key (re_xxxxxxxx)
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true             # Resend uses SSL on 465, not STARTTLS
+
 server:
   port: ${PORT:8081}
 
 app:
   jwt:
     secret: ${JWT_SECRET}
-    expiration-ms: 86400000
+    user-expiration-ms: 1800000    # 30 minutes
+    admin-expiration-ms: 900000    # 15 minutes
+
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+  email:
+    from: ${MAIL_FROM}        # e.g. noreply@yourdomain.com  (must match verified Resend domain)
+    mock: false
+
+  admin:
+    emails: ${ADMIN_EMAILS:}
 
 logging:
   level:
-    com.miyomart: INFO
+    com.miyostore: INFO

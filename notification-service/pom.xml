@@ -6,18 +6,18 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.miyomart</groupId>
-        <artifactId>miyomart-microservices</artifactId>
+        <groupId>com.miyostore</groupId>
+        <artifactId>miyostore-microservices</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>notification-service</artifactId>
-    <name>MiyoMart Notification Service</name>
+    <name>MiyoStore Notification Service</name>
 
     <dependencies>
         <!-- Common module -->
         <dependency>
-            <groupId>com.miyomart</groupId>
+            <groupId>com.miyostore</groupId>
             <artifactId>common</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
@@ -48,7 +48,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.miyomart.notificationservice.NotificationServiceApplication</mainClass>
+                    <mainClass>com.miyostore.notificationservice.NotificationServiceApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>

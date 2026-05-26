@@ -84,5 +84,5 @@ app:
 
 logging:
   level:
-    com.miyomart: INFO
+    com.miyostore: INFO
     org.springframework.cloud.gateway: INFO
