@@ -1,0 +1,64 @@
+package com.miyostore.userservice.controller;
+
+import com.miyostore.common.response.ApiResponse;
+import com.miyostore.userservice.dto.*;
+import com.miyostore.userservice.service.AuthService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Passwordless authentication endpoints.
+ *
+ * ── Regular-user ──────────────────────────────────────────────────────────────
+ *   POST /api/auth/email/send-code    – Send 6-digit OTP to email
+ *   POST /api/auth/email/login        – Verify OTP, get JWT (30 min)
+ *   POST /api/auth/google/login       – Google ID token → JWT (30 min)
+ *
+ * ── Admin ─────────────────────────────────────────────────────────────────────
+ *   POST /api/auth/admin/email/send-code  – Send OTP (silently no-op for non-admins)
+ *   POST /api/auth/admin/email/login      – Verify OTP, get JWT (15 min)
+ */
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final AuthService authService;
+
+    // ── Regular-user endpoints ────────────────────────────────────────────────
+
+    @PostMapping("/email/send-code")
+    public ApiResponse<Void> sendEmailCode(@Valid @RequestBody EmailSendCodeRequest request) {
+        authService.sendEmailCode(request.getEmail());
+        return ApiResponse.ok("Verification code sent. Check your inbox.", null);
+    }
+
+    @PostMapping("/email/login")
+    public ApiResponse<AuthResponse> emailLogin(@Valid @RequestBody EmailVerifyRequest request) {
+        AuthResponse response = authService.loginWithEmailCode(request.getEmail(), request.getCode());
+        return ApiResponse.ok("Login successful", response);
+    }
+
+    @PostMapping("/google/login")
+    public ApiResponse<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
+        AuthResponse response = authService.loginWithGoogle(request.getIdToken());
+        return ApiResponse.ok("Login successful", response);
+    }
+
+    // ── Admin endpoints ───────────────────────────────────────────────────────
+
+    @PostMapping("/admin/email/send-code")
+    public ApiResponse<Void> sendAdminEmailCode(@Valid @RequestBody EmailSendCodeRequest request) {
+        authService.sendAdminEmailCode(request.getEmail());
+        // Always return the same message regardless of whether the email is an admin (anti-enumeration)
+        return ApiResponse.ok("If the email is registered as an administrator, a code has been sent.", null);
+    }
+
+    @PostMapping("/admin/email/login")
+    public ApiResponse<AuthResponse> adminEmailLogin(@Valid @RequestBody EmailVerifyRequest request) {
+        AuthResponse response = authService.adminLoginWithEmailCode(request.getEmail(), request.getCode());
+        return ApiResponse.ok("Admin login successful", response);
+    }
+}
+
