@@ -19,15 +19,18 @@ spring:
   mail:
     # Resend SMTP relay – host and username are fixed, only API key changes
     host: smtp.resend.com
-    port: 465
+    port: 587
     username: resend                  # Always "resend" for Resend SMTP
     password: ${RESEND_API_KEY}       # Your Resend API key (re_xxxxxxxx)
     properties:
       mail:
         smtp:
           auth: true
+          starttls:
+            enable: true
+            required: true
           ssl:
-            enable: true             # Resend uses SSL on 465, not STARTTLS
+            enable: false
 
 server:
   port: ${PORT:8081}
