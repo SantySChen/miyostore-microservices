@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
  *   POST /api/auth/email/send-code    – Send 6-digit OTP to email
  *   POST /api/auth/email/login        – Verify OTP, get JWT (30 min)
  *   POST /api/auth/google/login       – Google ID token → JWT (30 min)
+ *   POST /api/auth/logout             – Logout (client-side token removal)
  *
  * ── Admin ─────────────────────────────────────────────────────────────────────
  *   POST /api/auth/admin/email/send-code  – Send OTP (silently no-op for non-admins)
@@ -44,6 +45,13 @@ public class AuthController {
     public ApiResponse<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
         AuthResponse response = authService.loginWithGoogle(request.getIdToken());
         return ApiResponse.ok("Login successful", response);
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout() {
+        // In a stateless JWT system, logout is handled client-side by removing the token.
+        // This endpoint provides a standardized way to acknowledge the logout request.
+        return ApiResponse.ok("Logout successful. Please remove the token from your client.", null);
     }
 
     // ── Admin endpoints ───────────────────────────────────────────────────────
