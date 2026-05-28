@@ -5,11 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Set;
-
 /**
  * Response returned after a successful passwordless login.
- * Contains the JWT access token, refresh token, and basic user info.
  */
 @Data
 @Builder
@@ -28,16 +25,15 @@ public class AuthResponse {
     private String email;
     private String username;
 
-    /** Granted authorities, e.g. ["ROLE_USER"] or ["ROLE_USER","ROLE_ADMIN"] */
-    private Set<String> roles;
+    /** User's role: "ROLE_USER" or "ROLE_ADMIN" */
+    private String role;
 
     /** Auth provider used for this login – LOCAL or GOOGLE */
     private String authProvider;
 
     /**
      * Frontend redirect hint after login.
-     * "/admin" for ROLE_ADMIN users, "/" for regular users.
+     * "/admin" for ROLE_ADMIN, "/" for ROLE_USER.
      */
     private String redirectUrl;
 }
-

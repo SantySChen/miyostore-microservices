@@ -7,8 +7,6 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * User entity stored in PostgreSQL.
@@ -44,12 +42,11 @@ public class User {
     @Builder.Default
     private AuthProvider authProvider = AuthProvider.LOCAL;
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
-    @Column(name = "role")
+    /** Each user has exactly one role: ROLE_USER or ROLE_ADMIN */
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     @Builder.Default
-    private Set<Role> roles = new HashSet<>(Set.of(Role.ROLE_USER));
+    private Role role = Role.ROLE_USER;
 
     @Column(nullable = false)
     @Builder.Default
@@ -72,4 +69,3 @@ public class User {
         ROLE_ADMIN
     }
 }
-
