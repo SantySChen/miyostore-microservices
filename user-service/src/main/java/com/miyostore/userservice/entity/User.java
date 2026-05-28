@@ -35,7 +35,7 @@ public class User {
     @Column(nullable = false, length = 50)
     private String username;
 
-    /** Google sub / WeChat openid – null for pure email-OTP users */
+    /** Google sub – null for pure email-OTP users */
     @Column(length = 100)
     private String providerId;
 
@@ -64,8 +64,7 @@ public class User {
 
     public enum AuthProvider {
         LOCAL,
-        GOOGLE,
-        WECHAT
+        GOOGLE
     }
 
     public enum Role {

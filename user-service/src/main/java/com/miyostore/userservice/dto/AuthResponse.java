@@ -33,5 +33,11 @@ public class AuthResponse {
 
     /** Auth provider used for this login – LOCAL or GOOGLE */
     private String authProvider;
+
+    /**
+     * Frontend redirect hint after login.
+     * "/admin" for ROLE_ADMIN users, "/" for regular users.
+     */
+    private String redirectUrl;
 }
 

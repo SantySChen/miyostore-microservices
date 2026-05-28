@@ -4,32 +4,31 @@ import com.miyostore.userservice.dto.AuthResponse;
 
 /**
  * Passwordless authentication operations.
+ * A single login flow handles both regular users and admins.
+ * The response contains {@code roles} and {@code redirectUrl} so the
+ * frontend knows which page to navigate to after a successful login.
  */
 public interface AuthService {
 
-    // ── Regular-user endpoints ──────────────────────────────────────────────
-
-    /** Sends a 6-digit OTP to {@code email}. First-time emails get an account on first login. */
+    /**
+     * Sends a 6-digit OTP to {@code email}.
+     * Works for all roles (user and admin). First-time emails get an account on first OTP login.
+     */
     void sendEmailCode(String email);
 
-    /** Verifies the OTP, auto-creates account if new, returns a 15-minute access JWT + 7-day refresh token. */
+    /**
+     * Verifies the OTP and returns a JWT + refresh token.
+     * Token expiry: admin → longer-lived; regular user → standard.
+     * Response includes {@code redirectUrl}: "/admin" for admins, "/" otherwise.
+     */
     AuthResponse loginWithEmailCode(String email, String code);
 
-    /** Validates a Google ID token, binds/creates account by email, returns a 15-minute access JWT + 7-day refresh token. */
+    /**
+     * Validates a Google ID token, binds/creates account by email.
+     * Response includes {@code redirectUrl} based on role.
+     */
     AuthResponse loginWithGoogle(String idToken);
 
     /** Uses a valid refresh token to get a new access token without re-authenticating. */
     AuthResponse refreshAccessToken(String refreshToken);
-
-    // ── Admin endpoints ─────────────────────────────────────────────────────
-
-    /**
-     * Sends OTP only if {@code email} belongs to an ROLE_ADMIN user.
-     * Always returns normally for non-admin emails (anti-enumeration).
-     */
-    void sendAdminEmailCode(String email);
-
-    /** Verifies OTP for an admin account, returns a 15-minute JWT. */
-    AuthResponse adminLoginWithEmailCode(String email, String code);
 }
-

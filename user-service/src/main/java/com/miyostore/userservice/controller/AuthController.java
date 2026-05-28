@@ -8,18 +8,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Passwordless authentication endpoints.
+ * Unified authentication endpoints (all roles use the same login flow).
  *
- * ── Regular-user ──────────────────────────────────────────────────────────────
- *   POST /api/auth/email/send-code    – Send 6-digit OTP to email
- *   POST /api/auth/email/login        – Verify OTP, get access JWT (15 min) + refresh token (7 days)
- *   POST /api/auth/google/login       – Google ID token → access JWT (15 min) + refresh token (7 days)
- *   POST /api/auth/refresh            – Use refresh token to get new access token
- *   POST /api/auth/logout             – Logout (client-side token removal)
- *
- * ── Admin ─────────────────────────────────────────────────────────────────────
- *   POST /api/auth/admin/email/send-code  – Send OTP (silently no-op for non-admins)
- *   POST /api/auth/admin/email/login      – Verify OTP, get JWT (15 min)
+ *   POST /api/auth/email/send-code   – Send 6-digit OTP (works for both user & admin)
+ *   POST /api/auth/email/login       – Verify OTP → JWT + refresh token
+ *                                      Response includes:
+ *                                        • roles        – ["ROLE_USER"] or ["ROLE_ADMIN", ...]
+ *                                        • redirectUrl  – "/" for users, "/admin" for admins
+ *   POST /api/auth/google/login      – Google ID token → JWT + refresh token (role-aware)
+ *   POST /api/auth/refresh           – Refresh access token
+ *   POST /api/auth/logout            – Logout (client-side token removal)
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -28,7 +26,7 @@ public class AuthController {
 
     private final AuthService authService;
 
-    // ── Regular-user endpoints ────────────────────────────────────────────────
+    // ── Unified email OTP ─────────────────────────────────────────────────────
 
     @PostMapping("/email/send-code")
     public ApiResponse<Void> sendEmailCode(@Valid @RequestBody EmailSendCodeRequest request) {
@@ -42,18 +40,15 @@ public class AuthController {
         return ApiResponse.ok("Login successful", response);
     }
 
+    // ── Google OAuth ──────────────────────────────────────────────────────────
+
     @PostMapping("/google/login")
     public ApiResponse<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
         AuthResponse response = authService.loginWithGoogle(request.getIdToken());
         return ApiResponse.ok("Login successful", response);
     }
 
-    @PostMapping("/logout")
-    public ApiResponse<Void> logout() {
-        // In a stateless JWT system, logout is handled client-side by removing the token.
-        // This endpoint provides a standardized way to acknowledge the logout request.
-        return ApiResponse.ok("Logout successful. Please remove the token from your client.", null);
-    }
+    // ── Token management ──────────────────────────────────────────────────────
 
     @PostMapping("/refresh")
     public ApiResponse<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
@@ -61,19 +56,8 @@ public class AuthController {
         return ApiResponse.ok("Token refreshed successfully", response);
     }
 
-    // ── Admin endpoints ───────────────────────────────────────────────────────
-
-    @PostMapping("/admin/email/send-code")
-    public ApiResponse<Void> sendAdminEmailCode(@Valid @RequestBody EmailSendCodeRequest request) {
-        authService.sendAdminEmailCode(request.getEmail());
-        // Always return the same message regardless of whether the email is an admin (anti-enumeration)
-        return ApiResponse.ok("If the email is registered as an administrator, a code has been sent.", null);
-    }
-
-    @PostMapping("/admin/email/login")
-    public ApiResponse<AuthResponse> adminEmailLogin(@Valid @RequestBody EmailVerifyRequest request) {
-        AuthResponse response = authService.adminLoginWithEmailCode(request.getEmail(), request.getCode());
-        return ApiResponse.ok("Admin login successful", response);
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout() {
+        return ApiResponse.ok("Logout successful. Please remove the token from your client.", null);
     }
 }
-

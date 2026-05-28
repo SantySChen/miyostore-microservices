@@ -22,20 +22,22 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Passwordless authentication implementation.
+ * Unified passwordless authentication implementation.
  *
- * Email OTP flow:
- *   sendEmailCode  →  loginWithEmailCode  (auto-creates account on first login)
+ * Single email OTP flow for all roles:
+ *   sendEmailCode  →  loginWithEmailCode
+ *   - If the user has ROLE_ADMIN → admin-expiry JWT + redirectUrl "/admin"
+ *   - Otherwise               → user-expiry  JWT + redirectUrl "/"
  *
- * Google OAuth flow:
- *   loginWithGoogle (validates idToken, auto-binds/creates account by email)
- *
- * Admin flow (separate endpoints, email OTP only, 15-min JWT):
- *   sendAdminEmailCode  →  adminLoginWithEmailCode
+ * Google OAuth flow (role-aware):
+ *   loginWithGoogle → redirectUrl determined by roles
  */
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
+
+    private static final String REDIRECT_ADMIN = "/admin";
+    private static final String REDIRECT_USER  = "/";
 
     private final UserRepository userRepository;
     private final EmailOtpService emailOtpService;
@@ -50,10 +52,12 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.jwt.admin-expiration-ms}")
     private long adminExpirationMs;
 
-    // ── Regular user ────────────────────────────────────────────────────────
+    // ── Unified email OTP flow ───────────────────────────────────────────────
 
     @Override
     public void sendEmailCode(String email) {
+        // Send OTP to anyone – no role restriction at send stage.
+        // New emails will get an account created on first successful login.
         emailOtpService.sendCode(email);
     }
 
@@ -63,23 +67,26 @@ public class AuthServiceImpl implements AuthService {
         emailOtpService.verifyAndConsume(email, code);
 
         User user = findOrCreateByEmail(email);
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String token = jwtTokenProvider.generateToken(userDetails, userExpirationMs);
+        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
 
-        return buildResponse(user, token);
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
+        String token = jwtTokenProvider.generateToken(userDetails, expiry);
+
+        return buildResponse(user, token, isAdmin ? REDIRECT_ADMIN : REDIRECT_USER);
     }
+
+    // ── Google OAuth (role-aware) ────────────────────────────────────────────
 
     @Override
     @Transactional
     public AuthResponse loginWithGoogle(String idTokenString) {
         GoogleUserInfo info = googleAuthService.verify(idTokenString);
 
-        // Try: find by Google sub → then by email → or create new account
         User user = userRepository
                 .findByAuthProviderAndProviderId(User.AuthProvider.GOOGLE, info.sub())
                 .orElseGet(() -> userRepository.findByEmail(info.email())
                         .map(existing -> {
-                            // Bind Google to existing email-OTP account
                             existing.setAuthProvider(User.AuthProvider.GOOGLE);
                             existing.setProviderId(info.sub());
                             return userRepository.save(existing);
@@ -94,69 +101,41 @@ public class AuthServiceImpl implements AuthService {
                             return userRepository.save(newUser);
                         }));
 
+        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String token = jwtTokenProvider.generateToken(userDetails, userExpirationMs);
+        long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
+        String token = jwtTokenProvider.generateToken(userDetails, expiry);
 
-        return buildResponse(user, token);
+        return buildResponse(user, token, isAdmin ? REDIRECT_ADMIN : REDIRECT_USER);
     }
+
+    // ── Refresh token ────────────────────────────────────────────────────────
 
     @Override
     @Transactional
     public AuthResponse refreshAccessToken(String refreshTokenString) {
-        // Verify refresh token
         RefreshToken refreshToken = refreshTokenService.verifyRefreshToken(refreshTokenString);
         User user = refreshToken.getUser();
 
-        // Generate new access token
+        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String newAccessToken = jwtTokenProvider.generateToken(userDetails, userExpirationMs);
+        long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
+        String newAccessToken = jwtTokenProvider.generateToken(userDetails, expiry);
 
-        // Return response with the same refresh token
         Set<String> roles = user.getRoles().stream()
                 .map(User.Role::name)
                 .collect(Collectors.toSet());
 
         return AuthResponse.builder()
                 .accessToken(newAccessToken)
-                .refreshToken(refreshTokenString) // Reuse the same refresh token
+                .refreshToken(refreshTokenString)
                 .userId(user.getId())
                 .email(user.getEmail())
                 .username(user.getUsername())
                 .roles(roles)
                 .authProvider(user.getAuthProvider().name())
+                .redirectUrl(isAdmin ? REDIRECT_ADMIN : REDIRECT_USER)
                 .build();
-    }
-
-    // ── Admin ────────────────────────────────────────────────────────────────
-
-    @Override
-    public void sendAdminEmailCode(String email) {
-        boolean isAdmin = userRepository.findByEmail(email)
-                .map(u -> u.getRoles().contains(User.Role.ROLE_ADMIN))
-                .orElse(false);
-
-        if (!isAdmin) {
-            // Anti-enumeration: silently return without sending anything
-            return;
-        }
-
-        emailOtpService.sendCode(email);
-    }
-
-    @Override
-    @Transactional
-    public AuthResponse adminLoginWithEmailCode(String email, String code) {
-        // Check admin status BEFORE consuming the OTP to avoid burning a regular user's code
-        User user = userRepository.findByEmail(email)
-                .filter(u -> u.getEnabled() && u.getRoles().contains(User.Role.ROLE_ADMIN))
-                .orElseThrow(() -> new BusinessException("Invalid credentials"));
-
-        emailOtpService.verifyAndConsume(email, code);
-
-        UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-        String token = jwtTokenProvider.generateToken(userDetails, adminExpirationMs);
-
-        return buildResponse(user, token);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -173,8 +152,7 @@ public class AuthServiceImpl implements AuthService {
         });
     }
 
-    private AuthResponse buildResponse(User user, String token) {
-        // Generate refresh token
+    private AuthResponse buildResponse(User user, String token, String redirectUrl) {
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
 
         Set<String> roles = user.getRoles().stream()
@@ -189,7 +167,7 @@ public class AuthServiceImpl implements AuthService {
                 .username(user.getUsername())
                 .roles(roles)
                 .authProvider(user.getAuthProvider().name())
+                .redirectUrl(redirectUrl)
                 .build();
     }
 }
-
