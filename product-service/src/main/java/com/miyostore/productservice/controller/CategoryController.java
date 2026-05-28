@@ -1,6 +1,7 @@
 package com.miyostore.productservice.controller;
 
 import com.miyostore.common.response.ApiResponse;
+import com.miyostore.productservice.dto.CategoryBatchRequest;
 import com.miyostore.productservice.dto.CategoryRenameRequest;
 import com.miyostore.productservice.dto.CategoryRequest;
 import com.miyostore.productservice.dto.CategoryTreeNode;
@@ -47,6 +48,13 @@ public class CategoryController {
     @GetMapping("/slug/{slug}")
     public ApiResponse<Category> getCategoryBySlug(@PathVariable String slug) {
         return ApiResponse.ok(categoryService.getCategoryBySlug(slug));
+    }
+
+    @PostMapping("/batch")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ApiResponse<Void> batchSave(@Valid @RequestBody CategoryBatchRequest request) {
+        categoryService.batchSave(request);
+        return ApiResponse.ok("Categories saved", null);
     }
 
     @PostMapping

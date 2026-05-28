@@ -2,6 +2,7 @@ package com.miyostore.productservice.service.impl;
 
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
+import com.miyostore.productservice.dto.CategoryBatchRequest;
 import com.miyostore.productservice.dto.CategoryRenameRequest;
 import com.miyostore.productservice.dto.CategoryRequest;
 import com.miyostore.productservice.dto.CategoryTreeNode;
@@ -149,6 +150,56 @@ public class CategoryServiceImpl implements CategoryService {
         return roots.stream()
                 .map(c -> buildNode(c, byParent))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public void batchSave(CategoryBatchRequest request) {
+        for (CategoryBatchRequest.Operation op : request.getOperations()) {
+            switch (op.getType()) {
+                case CREATE -> {
+                    if (op.getName() == null || op.getName().isBlank()) {
+                        throw new BusinessException("CREATE operation requires a name");
+                    }
+                    if (op.getLevel() == null) {
+                        throw new BusinessException("CREATE operation requires a level");
+                    }
+                    String baseSlug = (op.getSlug() != null && !op.getSlug().isBlank())
+                            ? op.getSlug()
+                            : slugGeneratorService.generateSlug(op.getName());
+                    String slug = ensureUniqueSlug(baseSlug, null);
+                    Category category = Category.builder()
+                            .name(op.getName())
+                            .slug(slug)
+                            .parentId(op.getParentId())
+                            .level(op.getLevel())
+                            .build();
+                    categoryRepository.save(category);
+                }
+                case RENAME -> {
+                    if (op.getId() == null || op.getId().isBlank()) {
+                        throw new BusinessException("RENAME operation requires an id");
+                    }
+                    if (op.getName() == null || op.getName().isBlank()) {
+                        throw new BusinessException("RENAME operation requires a name");
+                    }
+                    Category existing = getCategoryById(op.getId());
+                    String baseSlug = (op.getSlug() != null && !op.getSlug().isBlank())
+                            ? op.getSlug()
+                            : slugGeneratorService.generateSlug(op.getName());
+                    String slug = ensureUniqueSlug(baseSlug, existing.getSlug());
+                    existing.setName(op.getName());
+                    existing.setSlug(slug);
+                    categoryRepository.save(existing);
+                }
+                case DELETE -> {
+                    if (op.getId() == null || op.getId().isBlank()) {
+                        throw new BusinessException("DELETE operation requires an id");
+                    }
+                    softDeleteRecursive(op.getId());
+                }
+                default -> throw new BusinessException("Unknown operation type: " + op.getType());
+            }
+        }
     }
 
     private CategoryTreeNode buildNode(Category category, Map<String, List<Category>> byParent) {
