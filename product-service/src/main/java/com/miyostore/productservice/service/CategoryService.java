@@ -1,5 +1,6 @@
 package com.miyostore.productservice.service;
 
+import com.miyostore.productservice.dto.CategoryBatchRequest;
 import com.miyostore.productservice.dto.CategoryRenameRequest;
 import com.miyostore.productservice.dto.CategoryRequest;
 import com.miyostore.productservice.dto.CategoryTreeNode;
@@ -34,4 +35,7 @@ public interface CategoryService {
 
     // Get full nested category tree
     List<CategoryTreeNode> getCategoryTree();
+
+    // Batch save: process CREATE / RENAME / DELETE operations in order
+    void batchSave(CategoryBatchRequest request);
 }
