@@ -46,16 +46,25 @@ public class AdminInitializer implements ApplicationRunner {
 
             userRepository.findByEmail(email).ifPresentOrElse(
                 user -> {
+                    boolean changed = false;
                     if (!user.getRoles().contains(User.Role.ROLE_ADMIN)) {
                         user.getRoles().add(User.Role.ROLE_ADMIN);
+                        changed = true;
+                    }
+                    // Admin accounts should only hold ROLE_ADMIN, not ROLE_USER
+                    if (user.getRoles().remove(User.Role.ROLE_USER)) {
+                        changed = true;
+                    }
+                    if (changed) {
                         userRepository.save(user);
-                        log.info("Promoted existing user to admin: {}", email);
+                        log.info("Updated admin roles for: {}", email);
                     } else {
-                        log.debug("Admin already exists, skipping: {}", email);
+                        log.debug("Admin already configured, skipping: {}", email);
                     }
                 },
                 () -> {
-                    Set<User.Role> roles = new HashSet<>(Set.of(User.Role.ROLE_USER, User.Role.ROLE_ADMIN));
+                    // New admin accounts get only ROLE_ADMIN
+                    Set<User.Role> roles = new HashSet<>(Set.of(User.Role.ROLE_ADMIN));
                     User admin = User.builder()
                             .email(email)
                             .username(email.split("@")[0])
