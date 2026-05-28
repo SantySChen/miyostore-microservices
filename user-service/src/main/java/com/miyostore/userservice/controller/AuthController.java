@@ -12,8 +12,9 @@ import org.springframework.web.bind.annotation.*;
  *
  * ── Regular-user ──────────────────────────────────────────────────────────────
  *   POST /api/auth/email/send-code    – Send 6-digit OTP to email
- *   POST /api/auth/email/login        – Verify OTP, get JWT (30 min)
- *   POST /api/auth/google/login       – Google ID token → JWT (30 min)
+ *   POST /api/auth/email/login        – Verify OTP, get access JWT (15 min) + refresh token (7 days)
+ *   POST /api/auth/google/login       – Google ID token → access JWT (15 min) + refresh token (7 days)
+ *   POST /api/auth/refresh            – Use refresh token to get new access token
  *   POST /api/auth/logout             – Logout (client-side token removal)
  *
  * ── Admin ─────────────────────────────────────────────────────────────────────
@@ -52,6 +53,12 @@ public class AuthController {
         // In a stateless JWT system, logout is handled client-side by removing the token.
         // This endpoint provides a standardized way to acknowledge the logout request.
         return ApiResponse.ok("Logout successful. Please remove the token from your client.", null);
+    }
+
+    @PostMapping("/refresh")
+    public ApiResponse<AuthResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+        AuthResponse response = authService.refreshAccessToken(request.getRefreshToken());
+        return ApiResponse.ok("Token refreshed successfully", response);
     }
 
     // ── Admin endpoints ───────────────────────────────────────────────────────

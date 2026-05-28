@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * Response returned after a successful passwordless login.
- * Contains the JWT token and basic user info.
+ * Contains the JWT access token, refresh token, and basic user info.
  */
 @Data
 @Builder
@@ -18,6 +18,8 @@ import java.util.Set;
 public class AuthResponse {
 
     private String accessToken;
+
+    private String refreshToken;
 
     @Builder.Default
     private String tokenType = "Bearer";

@@ -3,12 +3,14 @@ package com.miyostore.userservice.service.impl;
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.userservice.dto.AuthResponse;
 import com.miyostore.userservice.dto.GoogleUserInfo;
+import com.miyostore.userservice.entity.RefreshToken;
 import com.miyostore.userservice.entity.User;
 import com.miyostore.userservice.repository.UserRepository;
 import com.miyostore.userservice.security.JwtTokenProvider;
 import com.miyostore.userservice.service.AuthService;
 import com.miyostore.userservice.service.EmailOtpService;
 import com.miyostore.userservice.service.GoogleAuthService;
+import com.miyostore.userservice.service.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -40,6 +42,7 @@ public class AuthServiceImpl implements AuthService {
     private final GoogleAuthService googleAuthService;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsService userDetailsService;
+    private final RefreshTokenService refreshTokenService;
 
     @Value("${app.jwt.user-expiration-ms}")
     private long userExpirationMs;
@@ -97,6 +100,33 @@ public class AuthServiceImpl implements AuthService {
         return buildResponse(user, token);
     }
 
+    @Override
+    @Transactional
+    public AuthResponse refreshAccessToken(String refreshTokenString) {
+        // Verify refresh token
+        RefreshToken refreshToken = refreshTokenService.verifyRefreshToken(refreshTokenString);
+        User user = refreshToken.getUser();
+
+        // Generate new access token
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        String newAccessToken = jwtTokenProvider.generateToken(userDetails, userExpirationMs);
+
+        // Return response with the same refresh token
+        Set<String> roles = user.getRoles().stream()
+                .map(User.Role::name)
+                .collect(Collectors.toSet());
+
+        return AuthResponse.builder()
+                .accessToken(newAccessToken)
+                .refreshToken(refreshTokenString) // Reuse the same refresh token
+                .userId(user.getId())
+                .email(user.getEmail())
+                .username(user.getUsername())
+                .roles(roles)
+                .authProvider(user.getAuthProvider().name())
+                .build();
+    }
+
     // ── Admin ────────────────────────────────────────────────────────────────
 
     @Override
@@ -144,12 +174,16 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse buildResponse(User user, String token) {
+        // Generate refresh token
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
+
         Set<String> roles = user.getRoles().stream()
                 .map(User.Role::name)
                 .collect(Collectors.toSet());
 
         return AuthResponse.builder()
                 .accessToken(token)
+                .refreshToken(refreshToken.getToken())
                 .userId(user.getId())
                 .email(user.getEmail())
                 .username(user.getUsername())
