@@ -1,6 +1,5 @@
 package com.miyostore.userservice.service.impl;
 
-import com.miyostore.common.exception.BusinessException;
 import com.miyostore.userservice.dto.AuthResponse;
 import com.miyostore.userservice.dto.GoogleUserInfo;
 import com.miyostore.userservice.entity.RefreshToken;
@@ -17,9 +16,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Unified passwordless authentication implementation.
@@ -67,7 +63,7 @@ public class AuthServiceImpl implements AuthService {
         emailOtpService.verifyAndConsume(email, code);
 
         User user = findOrCreateByEmail(email);
-        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
+        boolean isAdmin = user.getRole() == User.Role.ROLE_ADMIN;
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
@@ -101,7 +97,7 @@ public class AuthServiceImpl implements AuthService {
                             return userRepository.save(newUser);
                         }));
 
-        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
+        boolean isAdmin = user.getRole() == User.Role.ROLE_ADMIN;
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
         String token = jwtTokenProvider.generateToken(userDetails, expiry);
@@ -117,14 +113,10 @@ public class AuthServiceImpl implements AuthService {
         RefreshToken refreshToken = refreshTokenService.verifyRefreshToken(refreshTokenString);
         User user = refreshToken.getUser();
 
-        boolean isAdmin = user.getRoles().contains(User.Role.ROLE_ADMIN);
+        boolean isAdmin = user.getRole() == User.Role.ROLE_ADMIN;
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
         String newAccessToken = jwtTokenProvider.generateToken(userDetails, expiry);
-
-        Set<String> roles = user.getRoles().stream()
-                .map(User.Role::name)
-                .collect(Collectors.toSet());
 
         return AuthResponse.builder()
                 .accessToken(newAccessToken)
@@ -132,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
                 .userId(user.getId())
                 .email(user.getEmail())
                 .username(user.getUsername())
-                .roles(roles)
+                .role(user.getRole().name())
                 .authProvider(user.getAuthProvider().name())
                 .redirectUrl(isAdmin ? REDIRECT_ADMIN : REDIRECT_USER)
                 .build();
@@ -155,17 +147,13 @@ public class AuthServiceImpl implements AuthService {
     private AuthResponse buildResponse(User user, String token, String redirectUrl) {
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
 
-        Set<String> roles = user.getRoles().stream()
-                .map(User.Role::name)
-                .collect(Collectors.toSet());
-
         return AuthResponse.builder()
                 .accessToken(token)
                 .refreshToken(refreshToken.getToken())
                 .userId(user.getId())
                 .email(user.getEmail())
                 .username(user.getUsername())
-                .roles(roles)
+                .role(user.getRole().name())
                 .authProvider(user.getAuthProvider().name())
                 .redirectUrl(redirectUrl)
                 .build();
