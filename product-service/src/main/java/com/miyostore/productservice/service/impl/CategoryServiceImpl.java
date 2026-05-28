@@ -2,14 +2,19 @@ package com.miyostore.productservice.service.impl;
 
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
+import com.miyostore.productservice.dto.CategoryRenameRequest;
 import com.miyostore.productservice.dto.CategoryRequest;
+import com.miyostore.productservice.dto.CategoryTreeNode;
 import com.miyostore.productservice.entity.Category;
 import com.miyostore.productservice.repository.CategoryRepository;
 import com.miyostore.productservice.service.CategoryService;
+import com.miyostore.productservice.service.SlugGeneratorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Implementation of CategoryService.
@@ -19,16 +24,19 @@ import java.util.List;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final SlugGeneratorService slugGeneratorService;
 
     @Override
     public Category createCategory(CategoryRequest request) {
-        if (categoryRepository.existsBySlug(request.getSlug())) {
-            throw new BusinessException("Slug already exists: " + request.getSlug());
-        }
+        String baseSlug = (request.getSlug() != null && !request.getSlug().isBlank())
+                ? request.getSlug()
+                : slugGeneratorService.generateSlug(request.getName());
+
+        String slug = ensureUniqueSlug(baseSlug, null);
 
         Category category = Category.builder()
                 .name(request.getName())
-                .slug(request.getSlug())
+                .slug(slug)
                 .parentId(request.getParentId())
                 .level(request.getLevel())
                 .build();
@@ -40,14 +48,14 @@ public class CategoryServiceImpl implements CategoryService {
     public Category updateCategory(String id, CategoryRequest request) {
         Category existing = getCategoryById(id);
 
-        // Check slug conflict with other categories
-        if (!existing.getSlug().equals(request.getSlug())
-                && categoryRepository.existsBySlug(request.getSlug())) {
-            throw new BusinessException("Slug already exists: " + request.getSlug());
-        }
+        String baseSlug = (request.getSlug() != null && !request.getSlug().isBlank())
+                ? request.getSlug()
+                : slugGeneratorService.generateSlug(request.getName());
+
+        String slug = ensureUniqueSlug(baseSlug, existing.getSlug());
 
         existing.setName(request.getName());
-        existing.setSlug(request.getSlug());
+        existing.setSlug(slug);
         existing.setParentId(request.getParentId());
         existing.setLevel(request.getLevel());
 
@@ -56,9 +64,51 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public void deleteCategory(String id) {
+        // Recursively soft-delete this category and all its descendants
+        softDeleteRecursive(id);
+    }
+
+    @Override
+    public Category renameCategory(String id, CategoryRenameRequest request) {
+        Category existing = getCategoryById(id);
+
+        String baseSlug = slugGeneratorService.generateSlug(request.getName());
+        String newSlug = ensureUniqueSlug(baseSlug, existing.getSlug());
+
+        existing.setName(request.getName());
+        existing.setSlug(newSlug);
+
+        return categoryRepository.save(existing);
+    }
+
+    /**
+     * Returns a slug that is guaranteed to be unique in the database.
+     * If {@code baseSlug} is already taken by another category, appends -2, -3, ... until free.
+     *
+     * @param baseSlug   the desired slug
+     * @param currentSlug the existing slug of the category being updated (excluded from conflict check),
+     *                    pass {@code null} for new categories
+     */
+    private String ensureUniqueSlug(String baseSlug, String currentSlug) {
+        String candidate = baseSlug;
+        int suffix = 2;
+        while (categoryRepository.existsBySlug(candidate)
+                && !candidate.equals(currentSlug)) {
+            candidate = baseSlug + "-" + suffix++;
+        }
+        return candidate;
+    }
+
+    private void softDeleteRecursive(String id) {
         Category category = getCategoryById(id);
         category.setActive(false);
         categoryRepository.save(category);
+
+        // Find and delete all direct children, then their children, etc.
+        List<Category> children = categoryRepository.findByParentId(id);
+        for (Category child : children) {
+            softDeleteRecursive(child.getId());
+        }
     }
 
     @Override
@@ -82,4 +132,38 @@ public class CategoryServiceImpl implements CategoryService {
     public List<Category> getChildCategories(String parentId) {
         return categoryRepository.findByParentIdAndActiveTrue(parentId);
     }
-}
+
+    @Override
+    public List<CategoryTreeNode> getCategoryTree() {
+        // Load all active categories in one query, then assemble the tree in memory
+        List<Category> all = categoryRepository.findByActiveTrue();
+
+        // Group by parentId
+        Map<String, List<Category>> byParent = all.stream()
+                .collect(Collectors.groupingBy(
+                        c -> c.getParentId() != null ? c.getParentId() : "__root__"
+                ));
+
+        // Build nodes for root categories (parentId == null)
+        List<Category> roots = byParent.getOrDefault("__root__", List.of());
+        return roots.stream()
+                .map(c -> buildNode(c, byParent))
+                .collect(Collectors.toList());
+    }
+
+    private CategoryTreeNode buildNode(Category category, Map<String, List<Category>> byParent) {
+        List<CategoryTreeNode> children = byParent
+                .getOrDefault(category.getId(), List.of())
+                .stream()
+                .map(c -> buildNode(c, byParent))
+                .collect(Collectors.toList());
+
+        return CategoryTreeNode.builder()
+                .id(category.getId())
+                .name(category.getName())
+                .slug(category.getSlug())
+                .parentId(category.getParentId())
+                .level(category.getLevel())
+                .children(children)
+                .build();
+    }

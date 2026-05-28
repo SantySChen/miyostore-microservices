@@ -61,11 +61,17 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
                 String email = claims.getSubject();
                 String userId = claims.get("userId", String.class);
 
+                // Extract roles list e.g. ["ROLE_ADMIN"]
+                @SuppressWarnings("unchecked")
+                List<String> roles = claims.get("roles", List.class);
+                String rolesHeader = (roles != null) ? String.join(",", roles) : "";
+
                 // Inject user info headers for downstream services
                 ServerWebExchange mutated = exchange.mutate()
                         .request(r -> r
                                 .header("X-User-Email", email)
-                                .header("X-User-Id", userId != null ? userId : ""))
+                                .header("X-User-Id", userId != null ? userId : "")
+                                .header("X-User-Roles", rolesHeader))
                         .build();
 
                 return chain.filter(mutated);

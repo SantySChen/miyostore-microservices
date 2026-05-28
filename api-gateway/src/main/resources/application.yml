@@ -41,7 +41,7 @@ spring:
           uri: ${PRODUCT_SERVICE_URL}
           predicates:
             - Path=/api/categories/**
-            - Method=POST,PUT,DELETE
+            - Method=POST,PUT,PATCH,DELETE
           filters:
             - JwtAuthFilter
 
