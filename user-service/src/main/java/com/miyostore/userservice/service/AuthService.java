@@ -12,11 +12,14 @@ public interface AuthService {
     /** Sends a 6-digit OTP to {@code email}. First-time emails get an account on first login. */
     void sendEmailCode(String email);
 
-    /** Verifies the OTP, auto-creates account if new, returns a 30-minute JWT. */
+    /** Verifies the OTP, auto-creates account if new, returns a 15-minute access JWT + 7-day refresh token. */
     AuthResponse loginWithEmailCode(String email, String code);
 
-    /** Validates a Google ID token, binds/creates account by email, returns a 30-minute JWT. */
+    /** Validates a Google ID token, binds/creates account by email, returns a 15-minute access JWT + 7-day refresh token. */
     AuthResponse loginWithGoogle(String idToken);
+
+    /** Uses a valid refresh token to get a new access token without re-authenticating. */
+    AuthResponse refreshAccessToken(String refreshToken);
 
     // ── Admin endpoints ─────────────────────────────────────────────────────
 
