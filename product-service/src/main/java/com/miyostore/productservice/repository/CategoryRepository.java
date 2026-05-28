@@ -18,4 +18,10 @@ public interface CategoryRepository extends MongoRepository<Category, String> {
     List<Category> findByLevelAndActiveTrue(Integer level);
 
     boolean existsBySlug(String slug);
+
+    // Load all active categories at once (used to build the full tree in memory)
+    List<Category> findByActiveTrue();
+
+    // Used for cascade delete: find all children of a parent
+    List<Category> findByParentId(String parentId);
 }

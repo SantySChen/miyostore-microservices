@@ -13,7 +13,7 @@ public class CategoryRequest {
     @NotBlank(message = "Category name is required")
     private String name;
 
-    @NotBlank(message = "Slug is required")
+    // Optional: if omitted, slug will be auto-generated from name
     private String slug;
 
     // null means top-level category
