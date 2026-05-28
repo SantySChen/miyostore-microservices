@@ -64,8 +64,7 @@ public class User {
 
     public enum AuthProvider {
         LOCAL,
-        GOOGLE,
-        WECHAT
+        GOOGLE
     }
 
     public enum Role {
