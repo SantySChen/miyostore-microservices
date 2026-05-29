@@ -34,6 +34,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Health check endpoint (used by cron jobs to keep service alive)
+                        .requestMatchers("/health").permitAll()
                         // All auth endpoints are public (OTP send/verify, Google login, admin login)
                         .requestMatchers("/api/auth/**").permitAll()
                         // Admin management API requires ADMIN role
