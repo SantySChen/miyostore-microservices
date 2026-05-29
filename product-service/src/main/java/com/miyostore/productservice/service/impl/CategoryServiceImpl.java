@@ -65,8 +65,8 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public void deleteCategory(String id) {
-        // Recursively soft-delete this category and all its descendants
-        softDeleteRecursive(id);
+        // Recursively hard-delete this category and all its descendants
+        hardDeleteRecursive(id);
     }
 
     @Override
@@ -100,16 +100,13 @@ public class CategoryServiceImpl implements CategoryService {
         return candidate;
     }
 
-    private void softDeleteRecursive(String id) {
-        Category category = getCategoryById(id);
-        category.setActive(false);
-        categoryRepository.save(category);
-
-        // Find and delete all direct children, then their children, etc.
+    private void hardDeleteRecursive(String id) {
+        // Find and delete all direct children first, then their children, etc.
         List<Category> children = categoryRepository.findByParentId(id);
         for (Category child : children) {
-            softDeleteRecursive(child.getId());
+            hardDeleteRecursive(child.getId());
         }
+        categoryRepository.deleteById(id);
     }
 
     @Override
@@ -126,18 +123,18 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public List<Category> getRootCategories() {
-        return categoryRepository.findByLevelAndActiveTrue(1);
+        return categoryRepository.findByLevel(1);
     }
 
     @Override
     public List<Category> getChildCategories(String parentId) {
-        return categoryRepository.findByParentIdAndActiveTrue(parentId);
+        return categoryRepository.findByParentId(parentId);
     }
 
     @Override
     public List<CategoryTreeNode> getCategoryTree() {
-        // Load all active categories in one query, then assemble the tree in memory
-        List<Category> all = categoryRepository.findByActiveTrue();
+        // Load all categories in one query, then assemble the tree in memory
+        List<Category> all = categoryRepository.findAll();
 
         // Group by parentId
         Map<String, List<Category>> byParent = all.stream()
@@ -195,7 +192,7 @@ public class CategoryServiceImpl implements CategoryService {
                     if (op.getId() == null || op.getId().isBlank()) {
                         throw new BusinessException("DELETE operation requires an id");
                     }
-                    softDeleteRecursive(op.getId());
+                    hardDeleteRecursive(op.getId());
                 }
                 default -> throw new BusinessException("Unknown operation type: " + op.getType());
             }
