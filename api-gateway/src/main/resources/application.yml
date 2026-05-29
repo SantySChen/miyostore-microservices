@@ -59,21 +59,15 @@ spring:
           filters:
             - JwtAuthFilter
 
-      globalcors:
-        corsConfigurations:
-          "[/**]":
-            allowedOrigins:
-              - ${FRONTEND_URL:http://localhost:3000}
-            allowedMethods:
-              - GET
-              - POST
-              - PUT
-              - PATCH
-              - DELETE
-              - OPTIONS
-            allowedHeaders:
-              - "*"
-            allowCredentials: true
+        - id: image-service
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/images/**
+          filters:
+            - JwtAuthFilter
+
+      # CORS is handled by GatewayConfig.java (CorsWebFilter bean).
+      # Do NOT add globalcors here — it causes duplicate Access-Control-Allow-Origin headers.
 
 server:
   port: ${PORT:8080}
@@ -81,6 +75,8 @@ server:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 logging:
   level:
