@@ -32,7 +32,4 @@ public class Category {
 
     // 1 = top level, 2 = second level, 3 = third level
     private Integer level;
-
-    @Builder.Default
-    private Boolean active = true;
 }

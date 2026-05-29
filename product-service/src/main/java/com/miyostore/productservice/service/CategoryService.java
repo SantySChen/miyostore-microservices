@@ -20,7 +20,7 @@ public interface CategoryService {
     // Rename only: updates name and regenerates slug
     Category renameCategory(String id, CategoryRenameRequest request);
 
-    // Soft-deletes the category and all its descendants recursively
+    // Deletes the category and all its descendants recursively
     void deleteCategory(String id);
 
     Category getCategoryById(String id);
