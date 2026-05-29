@@ -151,6 +151,9 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public void batchSave(CategoryBatchRequest request) {
+        // Maps frontend temporary IDs → real MongoDB IDs for within-batch parent resolution
+        Map<String, String> tempIdToRealId = new java.util.HashMap<>();
+
         for (CategoryBatchRequest.Operation op : request.getOperations()) {
             switch (op.getType()) {
                 case CREATE -> {
@@ -160,6 +163,10 @@ public class CategoryServiceImpl implements CategoryService {
                     if (op.getLevel() == null) {
                         throw new BusinessException("CREATE operation requires a level");
                     }
+                    // Resolve parentId: if it's a temp ID from this batch, replace with real ID
+                    String resolvedParentId = op.getParentId() != null
+                            ? tempIdToRealId.getOrDefault(op.getParentId(), op.getParentId())
+                            : null;
                     String baseSlug = (op.getSlug() != null && !op.getSlug().isBlank())
                             ? op.getSlug()
                             : slugGeneratorService.generateSlug(op.getName());
@@ -167,10 +174,14 @@ public class CategoryServiceImpl implements CategoryService {
                     Category category = Category.builder()
                             .name(op.getName())
                             .slug(slug)
-                            .parentId(op.getParentId())
+                            .parentId(resolvedParentId)
                             .level(op.getLevel())
                             .build();
-                    categoryRepository.save(category);
+                    Category saved = categoryRepository.save(category);
+                    // Register mapping so child categories in this batch can resolve their parentId
+                    if (op.getTempId() != null && !op.getTempId().isBlank()) {
+                        tempIdToRealId.put(op.getTempId(), saved.getId());
+                    }
                 }
                 case RENAME -> {
                     if (op.getId() == null || op.getId().isBlank()) {

@@ -35,6 +35,15 @@ public class CategoryBatchRequest {
 
         // Optional: override auto-generated slug on CREATE/RENAME
         private String slug;
+
+        /**
+         * Frontend-assigned temporary ID for newly created categories.
+         * Used to resolve parent-child relationships within the same batch
+         * (e.g. create level-1 "服装" with tempId="tmp-1", then create level-2
+         * "上衣" with parentId="tmp-1" — the backend replaces "tmp-1" with the
+         * real MongoDB ID after saving the parent).
+         */
+        private String tempId;
     }
 
     public enum OperationType {
