@@ -3,6 +3,8 @@ package com.miyostore.productservice.service;
 import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -19,15 +21,17 @@ public interface ProductService {
 
     ProductResponse getProductById(String id);
 
+    // Full response — no pagination needed
     List<ProductResponse> getProducts(String categoryId);
 
     List<ProductResponse> searchProducts(String keyword);
 
-    List<ProductSummaryResponse> getProductsOnPromotion();
+    // Summary (card view) — paginated for infinite scroll
+    Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable);
 
-    List<ProductSummaryResponse> getProductSummaries(String categoryId);
+    Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable);
 
-    List<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId);
+    Page<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId, Pageable pageable);
 
-    List<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId);
+    Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable);
 }

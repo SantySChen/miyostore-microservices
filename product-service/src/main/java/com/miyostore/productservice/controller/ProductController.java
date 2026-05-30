@@ -7,6 +7,9 @@ import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,27 +23,31 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping("/summary")
-    public ApiResponse<List<ProductSummaryResponse>> getProductSummaries(
-            @RequestParam(required = false) String categoryId) {
-        return ApiResponse.ok(productService.getProductSummaries(categoryId));
+    public ApiResponse<Page<ProductSummaryResponse>> getProductSummaries(
+            @RequestParam(required = false) String categoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductSummaries(categoryId, pageable));
     }
 
     @GetMapping("/on-promotion")
-    public ApiResponse<List<ProductSummaryResponse>> getProductsOnPromotion() {
-        return ApiResponse.ok(productService.getProductsOnPromotion());
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsOnPromotion(
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsOnPromotion(pageable));
     }
 
     @GetMapping("/by-root-category/{rootCategoryId}")
-    public ApiResponse<List<ProductSummaryResponse>> getProductsByRootCategory(
-            @PathVariable String rootCategoryId) {
-        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId));
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsByRootCategory(
+            @PathVariable String rootCategoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId, pageable));
     }
 
     @GetMapping("/by-root-category/{rootCategoryId}/sub/{subCategoryId}")
-    public ApiResponse<List<ProductSummaryResponse>> getProductsBySubCategory(
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsBySubCategory(
             @PathVariable String rootCategoryId,
-            @PathVariable String subCategoryId) {
-        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId));
+            @PathVariable String subCategoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId, pageable));
     }
 
     @GetMapping
