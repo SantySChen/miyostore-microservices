@@ -78,8 +78,7 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
     }
 
     private boolean isPublicPath(String path) {
-        return path.startsWith("/api/auth/") ||
-                path.startsWith("/api/products");
+        return path.startsWith("/api/auth/");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange) {
