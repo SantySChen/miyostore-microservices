@@ -55,10 +55,6 @@ public class Product {
     @Builder.Default
     private Boolean active = true;
 
-    @Builder.Default
-    @Indexed
-    private Boolean hasActivePromotion = false;
-
     @CreatedDate
     private LocalDateTime createdAt;
 

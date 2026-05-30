@@ -3,6 +3,7 @@ package com.miyostore.productservice.controller;
 import com.miyostore.common.response.ApiResponse;
 import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
+import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +23,39 @@ public class ProductController {
 
     private final ProductService productService;
 
+    @GetMapping("/summary")
+    public ApiResponse<Page<ProductSummaryResponse>> getProductSummaries(
+            @RequestParam(required = false) String categoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductSummaries(categoryId, pageable));
+    }
+
     @GetMapping
     public ApiResponse<Page<ProductResponse>> getProducts(
             @RequestParam(required = false) String categoryId,
             @PageableDefault(size = 20) Pageable pageable) {
         return ApiResponse.ok(productService.getProducts(categoryId, pageable));
+    }
+
+    @GetMapping("/on-promotion")
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsOnPromotion(
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsOnPromotion(pageable));
+    }
+
+    @GetMapping("/by-root-category/{rootCategoryId}")
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsByRootCategory(
+            @PathVariable String rootCategoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId, pageable));
+    }
+
+    @GetMapping("/by-root-category/{rootCategoryId}/sub/{subCategoryId}")
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsBySubCategory(
+            @PathVariable String rootCategoryId,
+            @PathVariable String subCategoryId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId, pageable));
     }
 
     @GetMapping("/search")

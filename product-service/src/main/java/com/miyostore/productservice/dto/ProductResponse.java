@@ -26,7 +26,6 @@ public class ProductResponse {
     private String externalUrl;
     private List<SkuResponse> skus;
     private Boolean active;
-    private Boolean hasActivePromotion;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
