@@ -7,6 +7,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.TextScore;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -28,16 +29,18 @@ public class Product {
     @Id
     private String id;
 
-    @TextIndexed
+    @TextIndexed(weight = 10)
     private String name;
 
     private String brand;
 
+    @TextIndexed(weight = 1)
     private String description;
 
     @Indexed
     private String categoryId;
 
+    @TextIndexed(weight = 5)
     private List<String> tags;
 
     // Main product images

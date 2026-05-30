@@ -24,7 +24,8 @@ public interface ProductService {
     // Full response — no pagination needed
     List<ProductResponse> getProducts(String categoryId);
 
-    List<ProductResponse> searchProducts(String keyword);
+    // Search by keyword — ranked by name > tags > description > promotion > sold
+    List<ProductSummaryResponse> searchProducts(String keyword);
 
     // Summary (card view) — paginated for infinite scroll
     Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable);

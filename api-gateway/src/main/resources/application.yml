@@ -45,10 +45,10 @@ spring:
           filters:
             - JwtAuthFilter
 
-        - id: cart-service
-          uri: ${CART_SERVICE_URL}
+        - id: search-history-service
+          uri: ${USER_SERVICE_URL}
           predicates:
-            - Path=/api/cart/**
+            - Path=/api/search/**
           filters:
             - JwtAuthFilter
 
