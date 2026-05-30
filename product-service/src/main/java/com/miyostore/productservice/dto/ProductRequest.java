@@ -1,7 +1,9 @@
 package com.miyostore.productservice.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -34,11 +36,14 @@ public class ProductRequest {
     private String externalUrl;
 
     @NotEmpty(message = "At least one SKU is required")
+    @Valid
     private List<SkuRequest> skus;
 
     @Data
     public static class SkuRequest {
         private Map<String, String> attributes;
+
+        @NotNull(message = "SKU price is required")
         private BigDecimal price;
         private List<String> imageUrls;
         private PromotionRequest promotion;

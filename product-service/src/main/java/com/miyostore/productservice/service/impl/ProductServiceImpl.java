@@ -228,13 +228,20 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private Product.Promotion mapToPromotion(ProductRequest.PromotionRequest req) {
-        if (req == null) return null;
+        if (req == null || req.getType() == null) return null;
+        Product.PromotionType type;
+        try {
+            type = Product.PromotionType.valueOf(req.getType().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Invalid promotion type: " + req.getType()
+                    + ". Allowed: PERCENTAGE, FIXED, LIMITED_TIME");
+        }
         return Product.Promotion.builder()
-                .type(Product.PromotionType.valueOf(req.getType()))
+                .type(type)
                 .value(req.getValue())
                 .startTime(req.getStartTime())
                 .endTime(req.getEndTime())
-                .available(req.getAvailable())
+                .available(req.getAvailable() != null ? req.getAvailable() : true)
                 .build();
     }
 
@@ -324,7 +331,9 @@ public class ProductServiceImpl implements ProductService {
         LocalDateTime now = LocalDateTime.now();
         Product.Promotion promo = sku.getPromotion();
 
-        if (promo != null && promo.getAvailable()
+        if (promo != null && Boolean.TRUE.equals(promo.getAvailable())
+                && promo.getStartTime() != null
+                && promo.getEndTime() != null
                 && now.isAfter(promo.getStartTime())
                 && now.isBefore(promo.getEndTime())) {
 
