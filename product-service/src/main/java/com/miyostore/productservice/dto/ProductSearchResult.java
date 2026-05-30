@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -19,9 +18,8 @@ public class ProductSearchResult {
 
     private String id;
     private String name;
-    private String image;       // first product image
+    private String image;
     private List<String> tags;
-    private String snippet;     // first 80 chars of description
-    private BigDecimal minPrice; // lowest SKU price
+    private String snippet;  // first 80 chars of description
 }
 

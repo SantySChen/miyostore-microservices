@@ -139,10 +139,13 @@ public class ProductServiceImpl implements ProductService {
                         Criteria.where("tags").regex(trimmed, "i"),
                         Criteria.where("description").regex(trimmed, "i")
                 )
-        )).limit(limit);
+        ));
 
+        LocalDateTime now = LocalDateTime.now();
         return mongoTemplate.find(mongoQuery, Product.class)
                 .stream()
+                .sorted(Comparator.comparingInt((Product p) -> -computeRankScore(p, trimmed, now)))
+                .limit(limit)
                 .map(this::mapToSearchResult)
                 .collect(Collectors.toList());
     }
@@ -298,19 +301,12 @@ public class ProductServiceImpl implements ProductService {
                     : product.getDescription();
         }
 
-        BigDecimal minPrice = (product.getSkus() == null) ? null : product.getSkus().stream()
-                .map(Product.Sku::getPrice)
-                .filter(java.util.Objects::nonNull)
-                .min(BigDecimal::compareTo)
-                .orElse(null);
-
         return ProductSearchResult.builder()
                 .id(product.getId())
                 .name(product.getName())
                 .image(image)
                 .tags(product.getTags())
                 .snippet(snippet)
-                .minPrice(minPrice)
                 .build();
     }
 
