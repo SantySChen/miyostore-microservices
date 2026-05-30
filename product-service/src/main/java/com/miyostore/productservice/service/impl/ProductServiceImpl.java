@@ -4,6 +4,7 @@ import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
 import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
+import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.entity.Product;
 import com.miyostore.productservice.repository.CategoryRepository;
@@ -123,6 +124,26 @@ public class ProductServiceImpl implements ProductService {
     public Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable) {
         Set<String> ids = collectDescendantIds(subCategoryId);
         return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
+    }
+
+    @Override
+    public List<ProductSearchResult> autocomplete(String query, int limit) {
+        if (query == null || query.isBlank()) return List.of();
+
+        String trimmed = query.trim();
+        Query mongoQuery = new Query(new Criteria().andOperator(
+                Criteria.where("active").is(true),
+                new Criteria().orOperator(
+                        Criteria.where("name").regex(trimmed, "i"),
+                        Criteria.where("tags").regex(trimmed, "i"),
+                        Criteria.where("description").regex(trimmed, "i")
+                )
+        )).limit(limit);
+
+        return mongoTemplate.find(mongoQuery, Product.class)
+                .stream()
+                .map(this::mapToSearchResult)
+                .collect(Collectors.toList());
     }
 
     // ── Search ranking helpers ────────────────────────────────────────────────
@@ -265,8 +286,34 @@ public class ProductServiceImpl implements ProductService {
         return response;
     }
 
-    private boolean isPromotionActive(Product.Promotion promo, LocalDateTime now) {
-        return promo != null
+    private ProductSearchResult mapToSearchResult(Product product) {
+        String image = (product.getImages() != null && !product.getImages().isEmpty())
+                ? product.getImages().get(0) : null;
+
+        String snippet = null;
+        if (product.getDescription() != null) {
+            snippet = product.getDescription().length() > 80
+                    ? product.getDescription().substring(0, 80) + "…"
+                    : product.getDescription();
+        }
+
+        BigDecimal minPrice = (product.getSkus() == null) ? null : product.getSkus().stream()
+                .map(Product.Sku::getPrice)
+                .filter(java.util.Objects::nonNull)
+                .min(BigDecimal::compareTo)
+                .orElse(null);
+
+        return ProductSearchResult.builder()
+                .id(product.getId())
+                .name(product.getName())
+                .image(image)
+                .tags(product.getTags())
+                .snippet(snippet)
+                .minPrice(minPrice)
+                .build();
+    }
+
+    private boolean isPromotionActive(Product.Promotion promo, LocalDateTime now) {        return promo != null
                 && Boolean.TRUE.equals(promo.getAvailable())
                 && promo.getStartTime() != null
                 && promo.getEndTime() != null

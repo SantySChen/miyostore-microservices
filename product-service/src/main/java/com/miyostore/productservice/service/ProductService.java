@@ -2,6 +2,7 @@ package com.miyostore.productservice.service;
 
 import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
+import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,9 @@ public interface ProductService {
 
     // Search by keyword — ranked by name > tags > description > promotion > sold
     List<ProductSummaryResponse> searchProducts(String keyword);
+
+    // Autocomplete — lightweight, max 10 results, for instant search dropdown
+    List<ProductSearchResult> autocomplete(String query, int limit);
 
     // Summary (card view) — paginated for infinite scroll
     Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable);
