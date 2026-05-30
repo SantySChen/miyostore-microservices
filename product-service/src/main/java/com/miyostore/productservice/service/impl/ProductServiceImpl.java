@@ -13,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +33,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final MongoTemplate mongoTemplate;
 
     @Override
     public ProductResponse createProduct(ProductRequest request) {
@@ -69,10 +73,29 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductResponse> searchProducts(String keyword) {
-        // TODO: upgrade to full-text search later
-        return productRepository.findByActiveTrue().stream()
-                .map(this::mapToResponse).collect(Collectors.toList());
+    public List<ProductSummaryResponse> searchProducts(String keyword) {
+        if (keyword == null || keyword.isBlank()) return List.of();
+
+        String trimmed = keyword.trim();
+
+        // Query: active products matching keyword in name, tags, or description
+        Query query = new Query(new Criteria().andOperator(
+                Criteria.where("active").is(true),
+                new Criteria().orOperator(
+                        Criteria.where("name").regex(trimmed, "i"),
+                        Criteria.where("tags").regex(trimmed, "i"),
+                        Criteria.where("description").regex(trimmed, "i")
+                )
+        ));
+
+        List<Product> results = mongoTemplate.find(query, Product.class);
+        LocalDateTime now = LocalDateTime.now();
+
+        // Rank by: name match (1000) > tags (500) > description (100) > active promotion (50) > total sold (max 49)
+        return results.stream()
+                .sorted(Comparator.comparingInt((Product p) -> -computeRankScore(p, trimmed, now)))
+                .map(this::mapToSummary)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -101,7 +124,39 @@ public class ProductServiceImpl implements ProductService {
         return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
     }
 
-    // ── Scheduled tasks ───────────────────────────────────────────────────────
+    // ── Search ranking helpers ────────────────────────────────────────────────
+
+    private int computeRankScore(Product p, String keyword, LocalDateTime now) {
+        String kw = keyword.toLowerCase();
+        int score = 0;
+
+        // Name match — highest priority
+        if (p.getName() != null && p.getName().toLowerCase().contains(kw)) score += 1000;
+
+        // Tags match
+        if (p.getTags() != null && p.getTags().stream().anyMatch(t -> t.toLowerCase().contains(kw))) score += 500;
+
+        // Description match
+        if (p.getDescription() != null && p.getDescription().toLowerCase().contains(kw)) score += 100;
+
+        // Active promotion bonus
+        if (p.getSkus() != null && p.getSkus().stream().anyMatch(sku -> isPromotionActive(sku.getPromotion(), now))) score += 50;
+
+        // Total sold bonus (capped at 49 so it never overrides promotion)
+        int totalSold = getTotalSold(p);
+        score += Math.min(totalSold, 49);
+
+        return score;
+    }
+
+    private int getTotalSold(Product p) {
+        if (p.getSkus() == null) return 0;
+        return p.getSkus().stream()
+                .mapToInt(sku -> sku.getSold() != null ? sku.getSold() : 0)
+                .sum();
+    }
+
+    // ── Scheduled tasks ────────────────────────────────────────────────────────
 
     /** Every 10 minutes: deactivate products with expired LIMITED_TIME promotions. */
     @Scheduled(fixedDelay = 10 * 60 * 1000)

@@ -57,7 +57,7 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    public ApiResponse<List<ProductResponse>> searchProducts(@RequestParam String keyword) {
+    public ApiResponse<List<ProductSummaryResponse>> searchProducts(@RequestParam String keyword) {
         return ApiResponse.ok(productService.searchProducts(keyword));
     }
 
