@@ -13,9 +13,9 @@ public interface CategoryRepository extends MongoRepository<Category, String> {
 
     Optional<Category> findBySlug(String slug);
 
-    List<Category> findByParentIdAndActiveTrue(String parentId);
+    List<Category> findByParentId(String parentId);
 
-    List<Category> findByLevelAndActiveTrue(Integer level);
+    List<Category> findByLevel(Integer level);
 
     boolean existsBySlug(String slug);
 }
