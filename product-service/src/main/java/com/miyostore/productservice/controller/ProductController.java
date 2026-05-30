@@ -7,15 +7,11 @@ import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Handles product CRUD and search endpoints.
- */
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/products")
 @RequiredArgsConstructor
@@ -24,45 +20,38 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping("/summary")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductSummaries(
-            @RequestParam(required = false) String categoryId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductSummaries(categoryId, pageable));
-    }
-
-    @GetMapping
-    public ApiResponse<Page<ProductResponse>> getProducts(
-            @RequestParam(required = false) String categoryId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProducts(categoryId, pageable));
+    public ApiResponse<List<ProductSummaryResponse>> getProductSummaries(
+            @RequestParam(required = false) String categoryId) {
+        return ApiResponse.ok(productService.getProductSummaries(categoryId));
     }
 
     @GetMapping("/on-promotion")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductsOnPromotion(
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductsOnPromotion(pageable));
+    public ApiResponse<List<ProductSummaryResponse>> getProductsOnPromotion() {
+        return ApiResponse.ok(productService.getProductsOnPromotion());
     }
 
     @GetMapping("/by-root-category/{rootCategoryId}")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductsByRootCategory(
-            @PathVariable String rootCategoryId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId, pageable));
+    public ApiResponse<List<ProductSummaryResponse>> getProductsByRootCategory(
+            @PathVariable String rootCategoryId) {
+        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId));
     }
 
     @GetMapping("/by-root-category/{rootCategoryId}/sub/{subCategoryId}")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductsBySubCategory(
+    public ApiResponse<List<ProductSummaryResponse>> getProductsBySubCategory(
             @PathVariable String rootCategoryId,
-            @PathVariable String subCategoryId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId, pageable));
+            @PathVariable String subCategoryId) {
+        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId));
+    }
+
+    @GetMapping
+    public ApiResponse<List<ProductResponse>> getProducts(
+            @RequestParam(required = false) String categoryId) {
+        return ApiResponse.ok(productService.getProducts(categoryId));
     }
 
     @GetMapping("/search")
-    public ApiResponse<Page<ProductResponse>> searchProducts(
-            @RequestParam String keyword,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.searchProducts(keyword, pageable));
+    public ApiResponse<List<ProductResponse>> searchProducts(@RequestParam String keyword) {
+        return ApiResponse.ok(productService.searchProducts(keyword));
     }
 
     @GetMapping("/{id}")
@@ -72,15 +61,13 @@ public class ProductController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<ProductResponse> createProduct(
-            @Valid @RequestBody ProductRequest request) {
+    public ApiResponse<ProductResponse> createProduct(@Valid @RequestBody ProductRequest request) {
         return ApiResponse.ok("Product created", productService.createProduct(request));
     }
 
     @PutMapping("/{id}")
     public ApiResponse<ProductResponse> updateProduct(
-            @PathVariable String id,
-            @Valid @RequestBody ProductRequest request) {
+            @PathVariable String id, @Valid @RequestBody ProductRequest request) {
         return ApiResponse.ok("Product updated", productService.updateProduct(id, request));
     }
 

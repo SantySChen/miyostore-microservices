@@ -11,20 +11,16 @@ import com.miyostore.productservice.repository.ProductRepository;
 import com.miyostore.productservice.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Implementation of ProductService.
- * Handles product CRUD and promotion logic.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -38,9 +34,7 @@ public class ProductServiceImpl implements ProductService {
         if (productRepository.existsByNameAndActiveTrue(request.getName())) {
             throw new BusinessException("Product already exists: " + request.getName());
         }
-
-        Product product = mapToProduct(request);
-        return mapToResponse(productRepository.save(product));
+        return mapToResponse(productRepository.save(mapToProduct(request)));
     }
 
     @Override
@@ -65,35 +59,58 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductResponse> getProducts(String categoryId, Pageable pageable) {
-        if (categoryId != null) {
-            return productRepository
-                    .findByCategoryIdAndActiveTrue(categoryId, pageable)
-                    .map(this::mapToResponse);
-        }
-        return productRepository.findByActiveTrue(pageable).map(this::mapToResponse);
+    public List<ProductResponse> getProducts(String categoryId) {
+        List<Product> products = (categoryId != null)
+                ? productRepository.findByCategoryIdAndActiveTrue(categoryId)
+                : productRepository.findByActiveTrue();
+        return products.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 
     @Override
-    public Page<ProductResponse> searchProducts(String keyword, Pageable pageable) {
-        // Basic search by tag
+    public List<ProductResponse> searchProducts(String keyword) {
         // TODO: upgrade to full-text search later
-        return productRepository.findByActiveTrue(pageable).map(this::mapToResponse);
+        return productRepository.findByActiveTrue().stream()
+                .map(this::mapToResponse).collect(Collectors.toList());
     }
 
     @Override
-    public Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable) {
-        return productRepository
-                .findProductsWithActivePromotion(LocalDateTime.now(), pageable)
-                .map(this::mapToSummary);
+    public List<ProductSummaryResponse> getProductsOnPromotion() {
+        return productRepository.findProductsWithActivePromotion(LocalDateTime.now())
+                .stream().map(this::mapToSummary).collect(Collectors.toList());
     }
 
     @Override
-    public Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable) {
-        Page<Product> products = (categoryId != null)
-                ? productRepository.findByCategoryIdAndActiveTrue(categoryId, pageable)
-                : productRepository.findByActiveTrue(pageable);
-        return products.map(this::mapToSummary);
+    public List<ProductSummaryResponse> getProductSummaries(String categoryId) {
+        List<Product> products = (categoryId != null)
+                ? productRepository.findByCategoryIdAndActiveTrue(categoryId)
+                : productRepository.findByActiveTrue();
+        return products.stream().map(this::mapToSummary).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId) {
+        Set<String> ids = collectDescendantIds(rootCategoryId);
+        return productRepository.findByCategoryIdInAndActiveTrue(ids)
+                .stream().map(this::mapToSummary).collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId) {
+        Set<String> ids = collectDescendantIds(subCategoryId);
+        return productRepository.findByCategoryIdInAndActiveTrue(ids)
+                .stream().map(this::mapToSummary).collect(Collectors.toList());
+    }
+
+    // ── Scheduled tasks ───────────────────────────────────────────────────────
+
+    /** Every 10 minutes: deactivate products with expired LIMITED_TIME promotions. */
+    @Scheduled(fixedDelay = 10 * 60 * 1000)
+    public void deactivateExpiredLimitedTimeProducts() {
+        List<Product> expired = productRepository.findExpiredLimitedTimeProducts(LocalDateTime.now());
+        if (expired.isEmpty()) return;
+        expired.forEach(p -> p.setActive(false));
+        productRepository.saveAll(expired);
+        log.info("Deactivated {} product(s) with expired LIMITED_TIME promotion", expired.size());
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -101,6 +118,14 @@ public class ProductServiceImpl implements ProductService {
     private Product getProductEntityById(String id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
+    }
+
+    private Set<String> collectDescendantIds(String categoryId) {
+        Set<String> ids = new HashSet<>();
+        ids.add(categoryId);
+        categoryRepository.findByParentId(categoryId)
+                .forEach(child -> ids.addAll(collectDescendantIds(child.getId())));
+        return ids;
     }
 
     private Product mapToProduct(ProductRequest request) {
@@ -152,38 +177,22 @@ public class ProductServiceImpl implements ProductService {
         response.setActive(product.getActive());
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());
-
-        List<ProductResponse.SkuResponse> skuResponses = product.getSkus().stream()
-                .map(this::mapToSkuResponse)
-                .collect(Collectors.toList());
-        response.setSkus(skuResponses);
-
+        response.setSkus(product.getSkus().stream()
+                .map(this::mapToSkuResponse).collect(Collectors.toList()));
         return response;
     }
 
-
-    private boolean isPromotionActive(Product.Promotion promo, LocalDateTime now) {
-        return promo != null
-                && Boolean.TRUE.equals(promo.getAvailable())
-                && promo.getStartTime() != null
-                && promo.getEndTime() != null
-                && now.isAfter(promo.getStartTime())
-                && now.isBefore(promo.getEndTime());
-    }
-
     private ProductSummaryResponse mapToSummary(Product product) {
-        // First product-level image (may be null)
         String productImage = (product.getImages() != null && !product.getImages().isEmpty())
                 ? product.getImages().get(0) : null;
 
-        java.util.List<ProductSummaryResponse.SkuSummary> skuSummaries = product.getSkus().stream()
+        List<ProductSummaryResponse.SkuSummary> skuSummaries = product.getSkus().stream()
                 .map(sku -> {
                     ProductSummaryResponse.SkuSummary s = new ProductSummaryResponse.SkuSummary();
                     s.setSkuId(sku.getSkuId());
                     s.setPrice(sku.getPrice());
                     s.setSold(sku.getSold());
                     s.setPromotion(sku.getPromotion());
-                    // Use SKU's first image; fall back to product's first image
                     String skuImage = (sku.getImageUrls() != null && !sku.getImageUrls().isEmpty())
                             ? sku.getImageUrls().get(0) : productImage;
                     s.setImage(skuImage);
@@ -200,41 +209,13 @@ public class ProductServiceImpl implements ProductService {
         return response;
     }
 
-    @Override
-    public Page<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId, Pageable pageable) {
-        // Collect root + all level-2 + all level-3 descendant IDs
-        java.util.Set<String> ids = collectDescendantIds(rootCategoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
-    }
-
-    @Override
-    public Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable) {
-        // Collect sub-category + all its children
-        java.util.Set<String> ids = collectDescendantIds(subCategoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
-    }
-
-    /** Recursively collects a category's own ID plus all descendant IDs. */
-    private java.util.Set<String> collectDescendantIds(String categoryId) {
-        java.util.Set<String> ids = new java.util.HashSet<>();
-        ids.add(categoryId);
-        categoryRepository.findByParentId(categoryId)
-                .forEach(child -> ids.addAll(collectDescendantIds(child.getId())));
-        return ids;
-    }
-
-    // ── Scheduled tasks ─────────────────────────────────────────────────────── find products with an expired LIMITED_TIME promotion
-     * and deactivate them (soft delete).
-     */
-    @Scheduled(fixedDelay = 10 * 60 * 1000)
-    public void deactivateExpiredLimitedTimeProducts() {
-        LocalDateTime now = LocalDateTime.now();
-        java.util.List<Product> expired = productRepository.findExpiredLimitedTimeProducts(now);
-        if (expired.isEmpty()) return;
-
-        expired.forEach(p -> p.setActive(false));
-        productRepository.saveAll(expired);
-        log.info("Deactivated {} product(s) with expired LIMITED_TIME promotion", expired.size());
+    private boolean isPromotionActive(Product.Promotion promo, LocalDateTime now) {
+        return promo != null
+                && Boolean.TRUE.equals(promo.getAvailable())
+                && promo.getStartTime() != null
+                && promo.getEndTime() != null
+                && now.isAfter(promo.getStartTime())
+                && now.isBefore(promo.getEndTime());
     }
 
     private ProductResponse.SkuResponse mapToSkuResponse(Product.Sku sku) {
@@ -246,7 +227,6 @@ public class ProductServiceImpl implements ProductService {
         skuResponse.setImageUrls(sku.getImageUrls());
         skuResponse.setPromotion(sku.getPromotion());
 
-        // Calculate effective price and stock status
         LocalDateTime now = LocalDateTime.now();
         Product.Promotion promo = sku.getPromotion();
 
@@ -255,29 +235,20 @@ public class ProductServiceImpl implements ProductService {
                 && now.isBefore(promo.getEndTime())) {
 
             skuResponse.setOnPromotion(true);
-
             switch (promo.getType()) {
-                case PERCENTAGE ->
-                        skuResponse.setEffectivePrice(
-                                sku.getPrice().multiply(
-                                        java.math.BigDecimal.ONE.subtract(
-                                                promo.getValue().divide(java.math.BigDecimal.valueOf(100)))));
-                case FIXED ->
-                        skuResponse.setEffectivePrice(sku.getPrice().subtract(promo.getValue()));
-                case LIMITED_TIME ->
-                        skuResponse.setEffectivePrice(sku.getPrice());
+                case PERCENTAGE -> skuResponse.setEffectivePrice(
+                        sku.getPrice().multiply(java.math.BigDecimal.ONE.subtract(
+                                promo.getValue().divide(java.math.BigDecimal.valueOf(100)))));
+                case FIXED -> skuResponse.setEffectivePrice(sku.getPrice().subtract(promo.getValue()));
+                case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice());
             }
-
-            // LIMITED_TIME expired = out of stock
             skuResponse.setInStock(promo.getType() != Product.PromotionType.LIMITED_TIME);
 
         } else {
             skuResponse.setOnPromotion(false);
             skuResponse.setEffectivePrice(sku.getPrice());
-
-            // LIMITED_TIME expired = out of stock
             if (promo != null && promo.getType() == Product.PromotionType.LIMITED_TIME
-                    && now.isAfter(promo.getEndTime())) {
+                    && promo.getEndTime() != null && now.isAfter(promo.getEndTime())) {
                 skuResponse.setInStock(false);
             } else {
                 skuResponse.setInStock(true);
