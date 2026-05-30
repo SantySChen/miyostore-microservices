@@ -66,6 +66,11 @@ public class ProductController {
         return ApiResponse.ok(productService.getProductById(id));
     }
 
+    @PostMapping("/batch")
+    public ApiResponse<List<ProductResponse>> getProductsByIds(@RequestBody List<String> ids) {
+        return ApiResponse.ok(productService.getProductsByIds(ids));
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ProductResponse> createProduct(@Valid @RequestBody ProductRequest request) {

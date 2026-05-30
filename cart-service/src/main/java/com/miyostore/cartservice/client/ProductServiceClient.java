@@ -4,6 +4,8 @@ import com.miyostore.common.response.ApiResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -18,6 +20,9 @@ public interface ProductServiceClient {
 
     @GetMapping("/api/products/{id}")
     ApiResponse<ProductResponse> getProductById(@PathVariable String id);
+
+    @PostMapping("/api/products/batch")
+    ApiResponse<List<ProductResponse>> getProductsByIds(@RequestBody List<String> ids);
 
     /**
      * Simplified product response used by cart-service.
