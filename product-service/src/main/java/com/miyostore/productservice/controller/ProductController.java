@@ -36,19 +36,11 @@ public class ProductController {
         return ApiResponse.ok(productService.getProductsOnPromotion(pageable));
     }
 
-    @GetMapping("/by-root-category/{rootCategoryId}")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductsByRootCategory(
-            @PathVariable String rootCategoryId,
+    @GetMapping("/by-category/{categoryId}")
+    public ApiResponse<Page<ProductSummaryResponse>> getProductsByCategory(
+            @PathVariable String categoryId,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductsByRootCategory(rootCategoryId, pageable));
-    }
-
-    @GetMapping("/by-root-category/{rootCategoryId}/sub/{subCategoryId}")
-    public ApiResponse<Page<ProductSummaryResponse>> getProductsBySubCategory(
-            @PathVariable String rootCategoryId,
-            @PathVariable String subCategoryId,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ApiResponse.ok(productService.getProductsBySubCategory(subCategoryId, pageable));
+        return ApiResponse.ok(productService.getProductsByCategory(categoryId, pageable));
     }
 
     @GetMapping

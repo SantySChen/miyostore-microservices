@@ -116,14 +116,8 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public Page<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId, Pageable pageable) {
-        Set<String> ids = collectDescendantIds(rootCategoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
-    }
-
-    @Override
-    public Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable) {
-        Set<String> ids = collectDescendantIds(subCategoryId);
+    public Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable) {
+        Set<String> ids = collectDescendantIds(categoryId);
         return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
     }
 

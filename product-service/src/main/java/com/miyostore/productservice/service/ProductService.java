@@ -36,7 +36,9 @@ public interface ProductService {
 
     Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable);
 
-    Page<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId, Pageable pageable);
-
-    Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable);
+    /**
+     * Returns paginated product summaries for the given category and all its descendants,
+     * regardless of level (root / sub / leaf).
+     */
+    Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable);
 }
