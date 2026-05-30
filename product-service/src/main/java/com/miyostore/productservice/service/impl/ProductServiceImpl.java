@@ -11,6 +11,8 @@ import com.miyostore.productservice.repository.ProductRepository;
 import com.miyostore.productservice.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -74,31 +76,29 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public List<ProductSummaryResponse> getProductsOnPromotion() {
-        return productRepository.findProductsWithActivePromotion(LocalDateTime.now())
-                .stream().map(this::mapToSummary).collect(Collectors.toList());
+    public Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable) {
+        return productRepository.findProductsWithActivePromotion(LocalDateTime.now(), pageable)
+                .map(this::mapToSummary);
     }
 
     @Override
-    public List<ProductSummaryResponse> getProductSummaries(String categoryId) {
-        List<Product> products = (categoryId != null)
-                ? productRepository.findByCategoryIdAndActiveTrue(categoryId)
-                : productRepository.findByActiveTrue();
-        return products.stream().map(this::mapToSummary).collect(Collectors.toList());
+    public Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable) {
+        Page<Product> products = (categoryId != null)
+                ? productRepository.findByCategoryIdAndActiveTrue(categoryId, pageable)
+                : productRepository.findByActiveTrue(pageable);
+        return products.map(this::mapToSummary);
     }
 
     @Override
-    public List<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId) {
+    public Page<ProductSummaryResponse> getProductsByRootCategory(String rootCategoryId, Pageable pageable) {
         Set<String> ids = collectDescendantIds(rootCategoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids)
-                .stream().map(this::mapToSummary).collect(Collectors.toList());
+        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
     }
 
     @Override
-    public List<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId) {
+    public Page<ProductSummaryResponse> getProductsBySubCategory(String subCategoryId, Pageable pageable) {
         Set<String> ids = collectDescendantIds(subCategoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids)
-                .stream().map(this::mapToSummary).collect(Collectors.toList());
+        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
     }
 
     // ── Scheduled tasks ───────────────────────────────────────────────────────
