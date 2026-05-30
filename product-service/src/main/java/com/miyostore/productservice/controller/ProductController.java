@@ -3,6 +3,7 @@ package com.miyostore.productservice.controller;
 import com.miyostore.common.response.ApiResponse;
 import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
+import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.service.ProductService;
 import jakarta.validation.Valid;
@@ -54,6 +55,13 @@ public class ProductController {
     public ApiResponse<List<ProductResponse>> getProducts(
             @RequestParam(required = false) String categoryId) {
         return ApiResponse.ok(productService.getProducts(categoryId));
+    }
+
+    @GetMapping("/autocomplete")
+    public ApiResponse<List<ProductSearchResult>> autocomplete(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "10") int limit) {
+        return ApiResponse.ok(productService.autocomplete(q, Math.min(limit, 20)));
     }
 
     @GetMapping("/search")
