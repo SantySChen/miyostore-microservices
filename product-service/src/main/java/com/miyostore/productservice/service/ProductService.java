@@ -41,4 +41,6 @@ public interface ProductService {
      * regardless of level (root / sub / leaf).
      */
     Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable);
+
+    List<ProductResponse> getProductsByIds(List<String> ids);
 }

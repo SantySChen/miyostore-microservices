@@ -20,7 +20,6 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -119,6 +118,14 @@ public class ProductServiceImpl implements ProductService {
     public Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable) {
         Set<String> ids = collectDescendantIds(categoryId);
         return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
+    }
+
+    @Override
+    public List<ProductResponse> getProductsByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return productRepository.findAllById(ids).stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -341,7 +348,8 @@ public class ProductServiceImpl implements ProductService {
             switch (promo.getType()) {
                 case PERCENTAGE -> skuResponse.setEffectivePrice(
                         sku.getPrice().multiply(java.math.BigDecimal.ONE.subtract(
-                                promo.getValue().divide(java.math.BigDecimal.valueOf(100)))));
+                                promo.getValue().divide(java.math.BigDecimal.valueOf(100),
+                                        10, java.math.RoundingMode.HALF_UP))));
                 case FIXED -> skuResponse.setEffectivePrice(sku.getPrice().subtract(promo.getValue()));
                 case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice());
             }
@@ -350,12 +358,10 @@ public class ProductServiceImpl implements ProductService {
         } else {
             skuResponse.setOnPromotion(false);
             skuResponse.setEffectivePrice(sku.getPrice());
-            if (promo != null && promo.getType() == Product.PromotionType.LIMITED_TIME
-                    && promo.getEndTime() != null && now.isAfter(promo.getEndTime())) {
-                skuResponse.setInStock(false);
-            } else {
-                skuResponse.setInStock(true);
-            }
+            skuResponse.setInStock(promo == null
+                    || promo.getType() != Product.PromotionType.LIMITED_TIME
+                    || promo.getEndTime() == null
+                    || now.isBefore(promo.getEndTime()));
         }
 
         return skuResponse;

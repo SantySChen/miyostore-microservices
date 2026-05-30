@@ -16,7 +16,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Implementation of CartService.
@@ -150,6 +152,14 @@ public class CartServiceImpl implements CartService {
         BigDecimal totalPrice = BigDecimal.ZERO;
         int totalItems = 0;
 
+        // Collect distinct product IDs and fetch all in one call
+        List<String> productIds = cart.getItems().stream()
+                .map(Cart.CartItem::getProductId)
+                .distinct()
+                .collect(Collectors.toList());
+
+        Map<String, ProductServiceClient.ProductResponse> productMap = fetchProductsBatch(productIds);
+
         for (Cart.CartItem item : cart.getItems()) {
             CartResponse.CartItemResponse itemResponse = new CartResponse.CartItemResponse();
             itemResponse.setProductId(item.getProductId());
@@ -159,26 +169,27 @@ public class CartServiceImpl implements CartService {
             itemResponse.setImageUrl(item.getImageUrl());
             itemResponse.setQuantity(item.getQuantity());
 
-            // Fetch real-time price from product-service
-            try {
-                ProductServiceClient.ProductResponse product =
-                        getProduct(item.getProductId());
-                ProductServiceClient.SkuResponse sku = getSku(product, item.getSkuId());
+            ProductServiceClient.ProductResponse product = productMap.get(item.getProductId());
+            if (product != null) {
+                try {
+                    ProductServiceClient.SkuResponse sku = getSku(product, item.getSkuId());
+                    itemResponse.setOriginalPrice(sku.originalPrice());
+                    itemResponse.setEffectivePrice(sku.effectivePrice());
+                    itemResponse.setOnPromotion(sku.onPromotion());
+                    itemResponse.setInStock(sku.inStock());
 
-                itemResponse.setOriginalPrice(sku.originalPrice());
-                itemResponse.setEffectivePrice(sku.effectivePrice());
-                itemResponse.setOnPromotion(sku.onPromotion());
-                itemResponse.setInStock(sku.inStock());
-
-                BigDecimal subtotal = sku.effectivePrice()
-                        .multiply(BigDecimal.valueOf(item.getQuantity()));
-                itemResponse.setSubtotal(subtotal);
-                totalPrice = totalPrice.add(subtotal);
-
-            } catch (Exception e) {
-                // Product might be deleted - show item but mark as unavailable
-                log.warn("Cannot fetch price for product {}: {}",
-                        item.getProductId(), e.getMessage());
+                    BigDecimal subtotal = sku.effectivePrice()
+                            .multiply(BigDecimal.valueOf(item.getQuantity()));
+                    itemResponse.setSubtotal(subtotal);
+                    totalPrice = totalPrice.add(subtotal);
+                } catch (Exception e) {
+                    log.warn("Cannot resolve SKU {} for product {}: {}",
+                            item.getSkuId(), item.getProductId(), e.getMessage());
+                    itemResponse.setInStock(false);
+                }
+            } else {
+                // Product deleted or unavailable - keep item but mark as unavailable
+                log.warn("Product {} not found in batch response", item.getProductId());
                 itemResponse.setInStock(false);
             }
 
@@ -191,5 +202,18 @@ public class CartServiceImpl implements CartService {
         response.setTotalItems(totalItems);
 
         return response;
+    }
+
+    private Map<String, ProductServiceClient.ProductResponse> fetchProductsBatch(List<String> productIds) {
+        if (productIds.isEmpty()) return Map.of();
+        try {
+            var apiResponse = productServiceClient.getProductsByIds(productIds);
+            if (apiResponse == null || apiResponse.getData() == null) return Map.of();
+            return apiResponse.getData().stream()
+                    .collect(Collectors.toMap(ProductServiceClient.ProductResponse::id, p -> p));
+        } catch (Exception e) {
+            log.error("Batch product fetch failed: {}", e.getMessage());
+            return Map.of();
+        }
     }
 }
