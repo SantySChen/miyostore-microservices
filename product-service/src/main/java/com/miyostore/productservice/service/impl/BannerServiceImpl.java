@@ -54,7 +54,9 @@ public class BannerServiceImpl implements BannerService {
 
     @Override
     public void deleteBanner(String id) {
-        bannerRepository.delete(getEntity(id));
+        Banner banner = getEntity(id);
+        r2Service.deleteByPublicUrl(banner.getImageUrl());
+        bannerRepository.delete(banner);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

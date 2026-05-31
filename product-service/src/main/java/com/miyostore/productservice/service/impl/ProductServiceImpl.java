@@ -47,6 +47,7 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryRepository categoryRepository;
     private final MongoTemplate mongoTemplate;
     private final PromotionRepository promotionRepository;
+    private final com.miyostore.productservice.service.R2Service r2Service;
 
     @Override
     public ProductResponse createProduct(ProductRequest request) {
@@ -63,6 +64,10 @@ public class ProductServiceImpl implements ProductService {
         Product updated = mapToProduct(request);
         updated.setId(existing.getId());
         updated.setCreatedAt(existing.getCreatedAt());
+
+        // Delete R2 images that were removed in this update
+        deleteRemovedImages(existing, updated);
+
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         return mapToResponse(productRepository.save(updated), campaigns);
     }
@@ -70,8 +75,8 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public void deleteProduct(String id) {
         Product product = getProductEntityById(id);
-        product.setActive(false);
-        productRepository.save(product);
+        deleteAllProductImages(product);
+        productRepository.delete(product);
     }
 
     @Override
@@ -242,6 +247,37 @@ public class ProductServiceImpl implements ProductService {
         expired.forEach(p -> p.setActive(false));
         productRepository.saveAll(expired);
         log.info("Deactivated {} product(s) with expired LIMITED_TIME promotion", expired.size());
+    }
+
+    // ── R2 image cleanup helpers ──────────────────────────────────────────────
+
+    /**
+     * Deletes from R2 any images that existed in {@code existing} but are absent in {@code updated}.
+     * Covers both product-level images and per-SKU imageUrls.
+     */
+    private void deleteRemovedImages(Product existing, Product updated) {
+        Set<String> newUrls = collectAllImageUrls(updated);
+
+        collectAllImageUrls(existing).stream()
+                .filter(url -> !newUrls.contains(url))
+                .forEach(url -> r2Service.deleteByPublicUrl(url));
+    }
+
+    /** Deletes every R2 image belonging to the product (product images + all SKU images). */
+    private void deleteAllProductImages(Product product) {
+        collectAllImageUrls(product).forEach(url -> r2Service.deleteByPublicUrl(url));
+    }
+
+    /** Collects all image URLs from a product: main images + all SKU imageUrls. */
+    private Set<String> collectAllImageUrls(Product product) {
+        Set<String> urls = new HashSet<>();
+        if (product.getImages() != null) urls.addAll(product.getImages());
+        if (product.getSkus() != null) {
+            product.getSkus().forEach(sku -> {
+                if (sku.getImageUrls() != null) urls.addAll(sku.getImageUrls());
+            });
+        }
+        return urls;
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

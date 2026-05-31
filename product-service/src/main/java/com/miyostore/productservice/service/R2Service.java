@@ -12,5 +12,13 @@ public interface R2Service {
      * @return uploadUrl (temporary) and publicUrl (permanent) pair
      */
     PresignedUrlResponse generateUploadUrl(String fileName, String contentType);
+
+    /**
+     * Deletes an object from R2 by its public URL.
+     * Extracts the key from the URL automatically.
+     *
+     * @param publicUrl the permanent public URL returned by generateUploadUrl
+     */
+    void deleteByPublicUrl(String publicUrl);
 }
 
