@@ -132,8 +132,8 @@ public class CartServiceImpl implements CartService {
 
     /**
      * Atomically finds the cart for the user, or creates one if it doesn't exist.
-     * Uses MongoDB findAndModify with upsert=true to eliminate race conditions
-     * that would otherwise cause E11000 duplicate key errors.
+     * Uses MongoDB findAndModify with upsert=true to eliminate race conditions.
+     * Also repairs any legacy documents missing the @Version field.
      */
     private Cart getOrCreateCart(Long userId) {
         Query query = Query.query(Criteria.where("userId").is(userId));
@@ -148,13 +148,26 @@ public class CartServiceImpl implements CartService {
         try {
             Cart cart = mongoTemplate.findAndModify(query, update, options, Cart.class);
             if (cart == null) {
-                // fallback: upsert succeeded but returnNew didn't get the document
                 return cartRepository.findByUserId(userId)
                         .orElseThrow(() -> new BusinessException("Failed to initialize cart"));
             }
+
+            // Repair legacy documents that are missing the version field.
+            // Without version, Spring Data treats the entity as "new" and calls INSERT,
+            // which causes E11000 duplicate key error on _id.
+            if (cart.getVersion() == null) {
+                log.warn("Cart {} missing version field — repairing", cart.getId());
+                mongoTemplate.updateFirst(
+                        Query.query(Criteria.where("_id").is(cart.getId())),
+                        new Update().set("version", 0L),
+                        Cart.class
+                );
+                cart.setVersion(0L);
+            }
+
             return cart;
         } catch (DuplicateKeyException e) {
-            // Extremely rare: two concurrent upserts - just fetch the existing cart
+            // Extremely rare concurrent upsert — fetch the winner
             log.warn("Concurrent cart creation for userId {}, fetching existing", userId);
             return cartRepository.findByUserId(userId)
                     .orElseThrow(() -> new BusinessException("Failed to initialize cart"));
