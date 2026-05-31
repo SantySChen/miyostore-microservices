@@ -75,6 +75,18 @@ spring:
           filters:
             - JwtAuthFilter
 
+        - id: promotion-service-public
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/promotions/active
+
+        - id: promotion-service-admin
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/promotions/**
+          filters:
+            - JwtAuthFilter
+
         - id: order-service
           uri: ${ORDER_SERVICE_URL}
           predicates:

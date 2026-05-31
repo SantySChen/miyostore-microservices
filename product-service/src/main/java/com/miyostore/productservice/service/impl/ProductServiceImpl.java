@@ -7,8 +7,10 @@ import com.miyostore.productservice.dto.ProductResponse;
 import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.entity.Product;
+import com.miyostore.productservice.entity.Promotion;
 import com.miyostore.productservice.repository.CategoryRepository;
 import com.miyostore.productservice.repository.ProductRepository;
+import com.miyostore.productservice.repository.PromotionRepository;
 import com.miyostore.productservice.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,6 +43,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final MongoTemplate mongoTemplate;
+    private final PromotionRepository promotionRepository;
 
     @Override
     public ProductResponse createProduct(ProductRequest request) {
@@ -67,15 +71,17 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductResponse getProductById(String id) {
-        return mapToResponse(getProductEntityById(id));
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return mapToResponse(getProductEntityById(id), campaigns);
     }
 
     @Override
     public List<ProductResponse> getProducts(String categoryId) {
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         List<Product> products = (categoryId != null)
                 ? productRepository.findByCategoryIdAndActiveTrue(categoryId)
                 : productRepository.findByActiveTrue();
-        return products.stream().map(this::mapToResponse).collect(Collectors.toList());
+        return products.stream().map(p -> mapToResponse(p, campaigns)).collect(Collectors.toList());
     }
 
     @Override
@@ -83,8 +89,6 @@ public class ProductServiceImpl implements ProductService {
         if (keyword == null || keyword.isBlank()) return List.of();
 
         String trimmed = keyword.trim();
-
-        // Query: active products matching keyword in name, tags, or description
         Query query = new Query(new Criteria().andOperator(
                 Criteria.where("active").is(true),
                 new Criteria().orOperator(
@@ -96,39 +100,44 @@ public class ProductServiceImpl implements ProductService {
 
         List<Product> results = mongoTemplate.find(query, Product.class);
         LocalDateTime now = LocalDateTime.now();
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(now);
 
-        // Rank by: name match (1000) > tags (500) > description (100) > active promotion (50) > total sold (max 49)
         return results.stream()
                 .sorted(Comparator.comparingInt((Product p) -> -computeRankScore(p, trimmed, now)))
-                .map(this::mapToSummary)
+                .map(p -> mapToSummary(p, campaigns))
                 .collect(Collectors.toList());
     }
 
     @Override
     public Page<ProductSummaryResponse> getProductsOnPromotion(Pageable pageable) {
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         return productRepository.findProductsWithActivePromotion(LocalDateTime.now(), pageable)
-                .map(this::mapToSummary);
+                .map(p -> mapToSummary(p, campaigns));
     }
 
     @Override
     public Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable) {
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         Page<Product> products = (categoryId != null)
                 ? productRepository.findByCategoryIdAndActiveTrue(categoryId, pageable)
                 : productRepository.findByActiveTrue(pageable);
-        return products.map(this::mapToSummary);
+        return products.map(p -> mapToSummary(p, campaigns));
     }
 
     @Override
     public Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable) {
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         Set<String> ids = collectDescendantIds(categoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable).map(this::mapToSummary);
+        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable)
+                .map(p -> mapToSummary(p, campaigns));
     }
 
     @Override
     public List<ProductResponse> getProductsByIds(List<String> ids) {
         if (ids == null || ids.isEmpty()) return List.of();
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         return productRepository.findAllById(ids).stream()
-                .map(this::mapToResponse)
+                .map(p -> mapToResponse(p, campaigns))
                 .collect(Collectors.toList());
     }
 
@@ -279,7 +288,7 @@ public class ProductServiceImpl implements ProductService {
                 .build();
     }
 
-    private ProductResponse mapToResponse(Product product) {
+    private ProductResponse mapToResponse(Product product, List<Promotion> campaigns) {
         ProductResponse response = new ProductResponse();
         response.setId(product.getId());
         response.setName(product.getName());
@@ -294,11 +303,12 @@ public class ProductServiceImpl implements ProductService {
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());
         response.setSkus(product.getSkus().stream()
-                .map(this::mapToSkuResponse).collect(Collectors.toList()));
+                .map(sku -> mapToSkuResponse(sku, product.getId(), product.getCategoryId(), campaigns))
+                .collect(Collectors.toList()));
         return response;
     }
 
-    private ProductSummaryResponse mapToSummary(Product product) {
+    private ProductSummaryResponse mapToSummary(Product product, List<Promotion> campaigns) {
         String productImage = (product.getImages() != null && !product.getImages().isEmpty())
                 ? product.getImages().get(0) : null;
 
@@ -309,7 +319,10 @@ public class ProductServiceImpl implements ProductService {
                     s.setAttributes(sku.getAttributes());
                     s.setPrice(sku.getPrice());
                     s.setSold(sku.getSold());
-                    s.setPromotion(sku.getPromotion());
+                    // Campaign promotion overrides SKU-level promotion
+                    Optional<Promotion> campaign = findApplicableCampaign(
+                            sku.getSkuId(), product.getId(), product.getCategoryId(), campaigns);
+                    s.setPromotion(campaign.map(this::toCampaignPromotion).orElse(sku.getPromotion()));
                     String skuImage = (sku.getImageUrls() != null && !sku.getImageUrls().isEmpty())
                             ? sku.getImageUrls().get(0) : productImage;
                     s.setImage(skuImage);
@@ -355,45 +368,84 @@ public class ProductServiceImpl implements ProductService {
                 && now.isBefore(promo.getEndTime());
     }
 
-    private ProductResponse.SkuResponse mapToSkuResponse(Product.Sku sku) {
+    private ProductResponse.SkuResponse mapToSkuResponse(Product.Sku sku,
+                                                          String productId,
+                                                          String categoryId,
+                                                          List<Promotion> campaigns) {
         ProductResponse.SkuResponse skuResponse = new ProductResponse.SkuResponse();
         skuResponse.setSkuId(sku.getSkuId());
         skuResponse.setAttributes(sku.getAttributes());
         skuResponse.setOriginalPrice(sku.getPrice());
         skuResponse.setSold(sku.getSold());
         skuResponse.setImageUrls(sku.getImageUrls());
-        skuResponse.setPromotion(sku.getPromotion());
+
+        // Campaign promotion takes priority over per-SKU promotion
+        Optional<Promotion> campaign = findApplicableCampaign(sku.getSkuId(), productId, categoryId, campaigns);
+        Product.Promotion effectivePromo = campaign
+                .map(this::toCampaignPromotion)
+                .orElse(sku.getPromotion());
+
+        skuResponse.setPromotion(effectivePromo);
 
         LocalDateTime now = LocalDateTime.now();
-        Product.Promotion promo = sku.getPromotion();
 
-        if (promo != null && Boolean.TRUE.equals(promo.getAvailable())
-                && promo.getStartTime() != null
-                && promo.getEndTime() != null
-                && now.isAfter(promo.getStartTime())
-                && now.isBefore(promo.getEndTime())) {
+        if (effectivePromo != null && Boolean.TRUE.equals(effectivePromo.getAvailable())
+                && effectivePromo.getStartTime() != null
+                && effectivePromo.getEndTime() != null
+                && now.isAfter(effectivePromo.getStartTime())
+                && now.isBefore(effectivePromo.getEndTime())) {
 
             skuResponse.setOnPromotion(true);
-            switch (promo.getType()) {
+            switch (effectivePromo.getType()) {
                 case PERCENTAGE -> skuResponse.setEffectivePrice(
                         sku.getPrice().multiply(java.math.BigDecimal.ONE.subtract(
-                                promo.getValue().divide(java.math.BigDecimal.valueOf(100),
+                                effectivePromo.getValue().divide(java.math.BigDecimal.valueOf(100),
                                         10, java.math.RoundingMode.HALF_UP))));
-                case FIXED -> skuResponse.setEffectivePrice(sku.getPrice().subtract(promo.getValue()));
-                case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice()); // no discount, just timed
+                case FIXED -> skuResponse.setEffectivePrice(sku.getPrice().subtract(effectivePromo.getValue()));
+                case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice());
             }
-            // All active promotions mean the item IS in stock (available during window)
             skuResponse.setInStock(true);
 
         } else {
             skuResponse.setOnPromotion(false);
             skuResponse.setEffectivePrice(sku.getPrice());
-            skuResponse.setInStock(promo == null
-                    || promo.getType() != Product.PromotionType.LIMITED_TIME
-                    || promo.getEndTime() == null
-                    || now.isBefore(promo.getEndTime()));
+            skuResponse.setInStock(effectivePromo == null
+                    || effectivePromo.getType() != Product.PromotionType.LIMITED_TIME
+                    || effectivePromo.getEndTime() == null
+                    || now.isBefore(effectivePromo.getEndTime()));
         }
 
         return skuResponse;
+    }
+
+    /**
+     * Finds the most specific active campaign for a SKU.
+     * Priority: SKU(0) > PRODUCT(1) > CATEGORY(2) > STORE_WIDE(3)
+     */
+    private Optional<Promotion> findApplicableCampaign(String skuId, String productId,
+                                                        String categoryId, List<Promotion> campaigns) {
+        return campaigns.stream()
+                .filter(p -> campaignAppliesToSku(p, skuId, productId, categoryId))
+                .min(Comparator.comparingInt(p -> p.getScope().priority));
+    }
+
+    private boolean campaignAppliesToSku(Promotion p, String skuId, String productId, String categoryId) {
+        return switch (p.getScope()) {
+            case STORE_WIDE -> true;
+            case CATEGORY   -> p.getTargetIds() != null && p.getTargetIds().contains(categoryId);
+            case PRODUCT    -> p.getTargetIds() != null && p.getTargetIds().contains(productId);
+            case SKU        -> p.getTargetIds() != null && p.getTargetIds().contains(skuId);
+        };
+    }
+
+    /** Converts a campaign Promotion into the existing Product.Promotion type for response fields. */
+    private Product.Promotion toCampaignPromotion(Promotion campaign) {
+        return Product.Promotion.builder()
+                .type(Product.PromotionType.valueOf(campaign.getType().name()))
+                .value(campaign.getValue())
+                .startTime(campaign.getStartTime())
+                .endTime(campaign.getEndTime())
+                .available(campaign.getActive())
+                .build();
     }
 }
