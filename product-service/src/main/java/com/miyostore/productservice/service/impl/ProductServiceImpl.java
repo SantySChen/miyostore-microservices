@@ -21,9 +21,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -221,6 +225,12 @@ public class ProductServiceImpl implements ProductService {
                         .build())
                 .collect(Collectors.toList());
 
+        // Use provided attributeOptions; if absent, auto-derive from SKU attributes
+        Map<String, List<String>> attributeOptions = request.getAttributeOptions();
+        if (attributeOptions == null || attributeOptions.isEmpty()) {
+            attributeOptions = deriveAttributeOptions(skus);
+        }
+
         return Product.builder()
                 .name(request.getName())
                 .brand(request.getBrand())
@@ -228,10 +238,27 @@ public class ProductServiceImpl implements ProductService {
                 .categoryId(request.getCategoryId())
                 .tags(request.getTags())
                 .images(request.getImages())
-                .attributeOptions(request.getAttributeOptions())
+                .attributeOptions(attributeOptions)
                 .externalUrl(request.getExternalUrl())
                 .skus(skus)
                 .build();
+    }
+
+    /**
+     * Derives attributeOptions from SKU attributes.
+     * e.g. SKUs: [{"颜色":"红色","尺寸":"S"}, {"颜色":"蓝色","尺寸":"M"}]
+     *   →  {"颜色": ["红色","蓝色"], "尺寸": ["S","M"]}
+     */
+    private Map<String, List<String>> deriveAttributeOptions(List<Product.Sku> skus) {
+        Map<String, LinkedHashSet<String>> optionsSet = new LinkedHashMap<>();
+        for (Product.Sku sku : skus) {
+            if (sku.getAttributes() == null) continue;
+            sku.getAttributes().forEach((key, value) ->
+                    optionsSet.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(value));
+        }
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        optionsSet.forEach((key, values) -> result.put(key, new ArrayList<>(values)));
+        return result;
     }
 
     private Product.Promotion mapToPromotion(ProductRequest.PromotionRequest req) {
