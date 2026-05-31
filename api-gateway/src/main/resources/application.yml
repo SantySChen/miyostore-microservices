@@ -101,6 +101,20 @@ spring:
           filters:
             - JwtAuthFilter
 
+        - id: banner-service-public
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/banners/**
+            - Method=GET
+
+        - id: banner-service-write
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/banners/**
+            - Method=POST,PUT,DELETE
+          filters:
+            - JwtAuthFilter
+
         - id: image-service
           uri: ${PRODUCT_SERVICE_URL}
           predicates:
