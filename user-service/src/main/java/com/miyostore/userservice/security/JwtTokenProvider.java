@@ -40,13 +40,14 @@ public class JwtTokenProvider {
     }
 
     /** Generates a token with a custom expiry (use for regular vs admin differentiation). */
-    public String generateToken(UserDetails userDetails, long expirationMs) {
+    public String generateToken(UserDetails userDetails, Long userId, long expirationMs) {
         List<String> roles = userDetails.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList());
 
         return Jwts.builder()
                 .setSubject(userDetails.getUsername())
+                .claim("userId", userId != null ? String.valueOf(userId) : null)
                 .claim("roles", roles)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expirationMs))
@@ -55,8 +56,8 @@ public class JwtTokenProvider {
     }
 
     /** Generates a regular-user token (30 minutes). */
-    public String generateToken(UserDetails userDetails) {
-        return generateToken(userDetails, userExpirationMs);
+    public String generateToken(UserDetails userDetails, Long userId) {
+        return generateToken(userDetails, userId, userExpirationMs);
     }
 
     public String extractEmail(String token) {

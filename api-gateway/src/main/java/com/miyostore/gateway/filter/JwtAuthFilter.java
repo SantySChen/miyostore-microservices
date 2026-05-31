@@ -61,6 +61,12 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
                 String email = claims.getSubject();
                 String userId = claims.get("userId", String.class);
 
+                // userId is mandatory — reject token if absent
+                if (!StringUtils.hasText(userId)) {
+                    log.warn("JWT token missing userId claim for subject: {}", email);
+                    return unauthorized(exchange);
+                }
+
                 // Extract roles list e.g. ["ROLE_ADMIN"]
                 @SuppressWarnings("unchecked")
                 List<String> roles = claims.get("roles", List.class);
@@ -69,8 +75,8 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
                 // Inject user info headers for downstream services
                 ServerWebExchange mutated = exchange.mutate()
                         .request(r -> r
-                                .header("X-User-Email", email)
-                                .header("X-User-Id", userId != null ? userId : "")
+                                .header("X-User-Email", email != null ? email : "")
+                                .header("X-User-Id", userId)
                                 .header("X-User-Roles", rolesHeader))
                         .build();
 

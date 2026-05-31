@@ -67,7 +67,7 @@ public class AuthServiceImpl implements AuthService {
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
-        String token = jwtTokenProvider.generateToken(userDetails, expiry);
+        String token = jwtTokenProvider.generateToken(userDetails, user.getId(), expiry);
 
         return buildResponse(user, token, isAdmin ? REDIRECT_ADMIN : REDIRECT_USER);
     }
@@ -100,7 +100,7 @@ public class AuthServiceImpl implements AuthService {
         boolean isAdmin = user.getRole() == User.Role.ROLE_ADMIN;
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
-        String token = jwtTokenProvider.generateToken(userDetails, expiry);
+        String token = jwtTokenProvider.generateToken(userDetails, user.getId(), expiry);
 
         return buildResponse(user, token, isAdmin ? REDIRECT_ADMIN : REDIRECT_USER);
     }
@@ -116,7 +116,7 @@ public class AuthServiceImpl implements AuthService {
         boolean isAdmin = user.getRole() == User.Role.ROLE_ADMIN;
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         long expiry = isAdmin ? adminExpirationMs : userExpirationMs;
-        String newAccessToken = jwtTokenProvider.generateToken(userDetails, expiry);
+        String newAccessToken = jwtTokenProvider.generateToken(userDetails, user.getId(), expiry);
 
         return AuthResponse.builder()
                 .accessToken(newAccessToken)
