@@ -5,11 +5,34 @@ spring:
   cloud:
     gateway:
       routes:
+        # ── Auth (public) ──────────────────────────────────────────────
         - id: user-service-auth
           uri: ${USER_SERVICE_URL}
           predicates:
             - Path=/api/auth/**
 
+        # ── Health checks (public, no JWT) — must come BEFORE wildcards ─
+        - id: user-service-health
+          uri: ${USER_SERVICE_URL}
+          predicates:
+            - Path=/api/users/health
+
+        - id: product-service-health
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/products/health
+
+        - id: order-service-health
+          uri: ${ORDER_SERVICE_URL}
+          predicates:
+            - Path=/api/orders/health
+
+        - id: cart-service-health
+          uri: ${CART_SERVICE_URL}
+          predicates:
+            - Path=/api/cart/health
+
+        # ── Authenticated routes ────────────────────────────────────────
         - id: user-service
           uri: ${USER_SERVICE_URL}
           predicates:
@@ -59,6 +82,13 @@ spring:
           filters:
             - JwtAuthFilter
 
+        - id: cart-service
+          uri: ${CART_SERVICE_URL}
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - JwtAuthFilter
+
         - id: image-service
           uri: ${PRODUCT_SERVICE_URL}
           predicates:
@@ -66,26 +96,6 @@ spring:
           filters:
             - JwtAuthFilter
 
-        # Public health check routes — no JWT required, used by cron-job.org / uptime monitors
-        - id: cart-service-health
-          uri: ${CART_SERVICE_URL}
-          predicates:
-            - Path=/api/cart/health
-
-        - id: order-service-health
-          uri: ${ORDER_SERVICE_URL}
-          predicates:
-            - Path=/api/orders/health
-
-        - id: product-service-health
-          uri: ${PRODUCT_SERVICE_URL}
-          predicates:
-            - Path=/api/products/health
-
-        - id: user-service-health
-          uri: ${USER_SERVICE_URL}
-          predicates:
-            - Path=/api/users/health
 
       # CORS is handled by GatewayConfig.java (CorsWebFilter bean).
       # Do NOT add globalcors here — it causes duplicate Access-Control-Allow-Origin headers.
