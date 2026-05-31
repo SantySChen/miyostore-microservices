@@ -48,6 +48,9 @@ public class ProductRequest {
         private BigDecimal price;
         private List<String> imageUrls;
         private PromotionRequest promotion;
+
+        /** Defaults to true. Set false to disable this variant without deleting it. */
+        private Boolean active;
     }
 
     @Data

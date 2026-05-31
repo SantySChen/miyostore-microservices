@@ -40,6 +40,9 @@ public class ProductSummaryResponse {
         private String image;
 
         private Product.Promotion promotion;
+
+        /** false = variant disabled, frontend should grey out this option. */
+        private Boolean active;
     }
 }
 

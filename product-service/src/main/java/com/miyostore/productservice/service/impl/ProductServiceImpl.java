@@ -303,6 +303,7 @@ public class ProductServiceImpl implements ProductService {
                         .price(skuReq.getPrice())
                         .imageUrls(skuReq.getImageUrls())
                         .promotion(mapToPromotion(skuReq.getPromotion()))
+                        .active(skuReq.getActive() != null ? skuReq.getActive() : true)
                         .build())
                 .collect(Collectors.toList());
 
@@ -391,6 +392,7 @@ public class ProductServiceImpl implements ProductService {
                     s.setAttributes(sku.getAttributes());
                     s.setPrice(sku.getPrice());
                     s.setSold(sku.getSold());
+                    s.setActive(sku.getActive() != null ? sku.getActive() : true);
                     // Campaign promotion overrides SKU-level promotion
                     Optional<Promotion> campaign = findApplicableCampaign(
                             sku.getSkuId(), product.getId(), product.getCategoryId(), campaigns);
@@ -450,6 +452,7 @@ public class ProductServiceImpl implements ProductService {
         skuResponse.setOriginalPrice(sku.getPrice());
         skuResponse.setSold(sku.getSold());
         skuResponse.setImageUrls(sku.getImageUrls());
+        skuResponse.setActive(sku.getActive() != null ? sku.getActive() : true);
 
         // Campaign promotion takes priority over per-SKU promotion
         Optional<Promotion> campaign = findApplicableCampaign(sku.getSkuId(), productId, categoryId, campaigns);

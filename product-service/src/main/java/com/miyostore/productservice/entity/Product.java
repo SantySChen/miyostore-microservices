@@ -91,6 +91,10 @@ public class Product {
 
         // null means no active promotion
         private Promotion promotion;
+
+        /** false = this variant is disabled (out of stock / discontinued) */
+        @Builder.Default
+        private Boolean active = true;
     }
 
     /**

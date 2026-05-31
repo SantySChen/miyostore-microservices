@@ -38,6 +38,7 @@ public class ProductResponse {
         private BigDecimal effectivePrice;   // price after promotion
         private Integer sold;
         private List<String> imageUrls;
+        private Boolean active;              // false = variant disabled (grey out on frontend)
         private Boolean inStock;             // false if LIMITED_TIME expired
         private Boolean onPromotion;         // true if promotion is active now
         private Product.Promotion promotion;

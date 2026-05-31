@@ -45,13 +45,6 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException("Cart is empty");
         }
 
-        // Check all items are in stock
-        cart.items().forEach(item -> {
-            if (!item.inStock()) {
-                throw new BusinessException(
-                        "Item out of stock: " + item.productName());
-            }
-        });
 
         // Build order items from cart
         List<OrderItem> orderItems = cart.items().stream()
