@@ -34,5 +34,6 @@ public class OrderResponse {
         private BigDecimal unitPrice;
         private Integer quantity;
         private BigDecimal subtotal;
+        private String externalUrl;
     }
 }

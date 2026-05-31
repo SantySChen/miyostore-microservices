@@ -59,6 +59,7 @@ public class OrderServiceImpl implements OrderService {
                         .unitPrice(item.effectivePrice())
                         .quantity(item.quantity())
                         .subtotal(item.subtotal())
+                        .externalUrl(item.externalUrl())
                         .build())
                 .collect(Collectors.toList());
 
@@ -84,11 +85,20 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // Publish event to notify user via email
+        List<OrderPlacedEvent.OrderItemDetail> itemDetails = saved.getItems().stream()
+                .map(item -> OrderPlacedEvent.OrderItemDetail.builder()
+                        .productName(item.getProductName())
+                        .quantity(item.getQuantity())
+                        .subtotal(item.getSubtotal())
+                        .build())
+                .collect(Collectors.toList());
+
         eventPublisher.publishOrderPlaced(OrderPlacedEvent.builder()
                 .orderId(saved.getId())
                 .userId(userId)
                 .userEmail(userEmail)
                 .totalAmount(saved.getTotalAmount())
+                .items(itemDetails)
                 .build());
 
         return mapToResponse(saved);
@@ -206,6 +216,7 @@ public class OrderServiceImpl implements OrderService {
                         itemResponse.setUnitPrice(item.getUnitPrice());
                         itemResponse.setQuantity(item.getQuantity());
                         itemResponse.setSubtotal(item.getSubtotal());
+                        itemResponse.setExternalUrl(item.getExternalUrl());
                         return itemResponse;
                     })
                     .collect(Collectors.toList());

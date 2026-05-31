@@ -32,7 +32,8 @@ public interface ProductServiceClient {
     record ProductResponse(
             String id,
             String name,
-            List<String> images,   // product-level images; cart uses only the first as fallback
+            String externalUrl,
+            List<String> images,
             List<SkuResponse> skus
     ) {}
 

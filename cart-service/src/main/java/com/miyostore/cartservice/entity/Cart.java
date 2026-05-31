@@ -58,6 +58,7 @@ public class Cart {
         private String productName;
         private Map<String, String> skuAttributes;
         private String imageUrl;
+        private String externalUrl;
 
         private Integer quantity;
     }

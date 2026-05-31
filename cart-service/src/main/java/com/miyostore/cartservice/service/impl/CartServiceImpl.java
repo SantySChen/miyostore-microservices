@@ -75,6 +75,7 @@ public class CartServiceImpl implements CartService {
                         .productName(product.name())
                         .skuAttributes(sku.attributes())
                         .imageUrl(resolveImage(sku.imageUrls(), product.images()))
+                        .externalUrl(product.externalUrl())
                         .quantity(request.getQuantity())
                         .build();
                 items.add(newItem);
@@ -220,10 +221,12 @@ public class CartServiceImpl implements CartService {
             itemResponse.setProductName(item.getProductName());
             itemResponse.setSkuAttributes(item.getSkuAttributes());
             itemResponse.setImageUrl(item.getImageUrl());
+            itemResponse.setExternalUrl(item.getExternalUrl());
             itemResponse.setQuantity(item.getQuantity());
 
             ProductServiceClient.ProductResponse product = productMap.get(item.getProductId());
             if (product != null) {
+                itemResponse.setExternalUrl(product.externalUrl());
                 try {
                     ProductServiceClient.SkuResponse sku = getSku(product, item.getSkuId());
                     itemResponse.setOriginalPrice(sku.originalPrice());
