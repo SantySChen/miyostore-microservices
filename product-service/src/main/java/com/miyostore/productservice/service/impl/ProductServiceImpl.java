@@ -50,7 +50,8 @@ public class ProductServiceImpl implements ProductService {
         if (productRepository.existsByNameAndActiveTrue(request.getName())) {
             throw new BusinessException("Product already exists: " + request.getName());
         }
-        return mapToResponse(productRepository.save(mapToProduct(request)));
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return mapToResponse(productRepository.save(mapToProduct(request)), campaigns);
     }
 
     @Override
@@ -59,7 +60,8 @@ public class ProductServiceImpl implements ProductService {
         Product updated = mapToProduct(request);
         updated.setId(existing.getId());
         updated.setCreatedAt(existing.getCreatedAt());
-        return mapToResponse(productRepository.save(updated));
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return mapToResponse(productRepository.save(updated), campaigns);
     }
 
     @Override
@@ -322,7 +324,7 @@ public class ProductServiceImpl implements ProductService {
                     // Campaign promotion overrides SKU-level promotion
                     Optional<Promotion> campaign = findApplicableCampaign(
                             sku.getSkuId(), product.getId(), product.getCategoryId(), campaigns);
-                    s.setPromotion(campaign.map(this::toCampaignPromotion).orElse(sku.getPromotion()));
+                    s.setPromotion(campaign.map(c -> toCampaignPromotion(c, product.getId())).orElse(sku.getPromotion()));
                     String skuImage = (sku.getImageUrls() != null && !sku.getImageUrls().isEmpty())
                             ? sku.getImageUrls().get(0) : productImage;
                     s.setImage(skuImage);
@@ -382,7 +384,7 @@ public class ProductServiceImpl implements ProductService {
         // Campaign promotion takes priority over per-SKU promotion
         Optional<Promotion> campaign = findApplicableCampaign(sku.getSkuId(), productId, categoryId, campaigns);
         Product.Promotion effectivePromo = campaign
-                .map(this::toCampaignPromotion)
+                .map(c -> toCampaignPromotion(c, productId))
                 .orElse(sku.getPromotion());
 
         skuResponse.setPromotion(effectivePromo);
@@ -432,17 +434,36 @@ public class ProductServiceImpl implements ProductService {
     private boolean campaignAppliesToSku(Promotion p, String skuId, String productId, String categoryId) {
         return switch (p.getScope()) {
             case STORE_WIDE -> true;
-            case CATEGORY   -> p.getTargetIds() != null && p.getTargetIds().contains(categoryId);
-            case PRODUCT    -> p.getTargetIds() != null && p.getTargetIds().contains(productId);
-            case SKU        -> p.getTargetIds() != null && p.getTargetIds().contains(skuId);
+            case CATEGORY   -> p.getItems() != null && p.getItems().stream()
+                    .anyMatch(i -> categoryId != null && categoryId.equals(i.getTargetId()));
+            case PRODUCT    -> p.getItems() != null && p.getItems().stream()
+                    .anyMatch(i -> productId != null && productId.equals(i.getTargetId()));
+            case SKU        -> p.getItems() != null && p.getItems().stream()
+                    .anyMatch(i -> skuId != null && skuId.equals(i.getTargetId()));
         };
     }
 
     /** Converts a campaign Promotion into the existing Product.Promotion type for response fields. */
     private Product.Promotion toCampaignPromotion(Promotion campaign) {
+        return toCampaignPromotion(campaign, null);
+    }
+
+    /**
+     * Converts a campaign Promotion into Product.Promotion, using per-item override value when available.
+     * @param targetId  productId or skuId to look up item-level discount override
+     */
+    private Product.Promotion toCampaignPromotion(Promotion campaign, String targetId) {
+        java.math.BigDecimal value = campaign.getDefaultValue();
+        if (targetId != null && campaign.getItems() != null) {
+            value = campaign.getItems().stream()
+                    .filter(i -> targetId.equals(i.getTargetId()) && i.getValue() != null)
+                    .map(Promotion.PromotionItem::getValue)
+                    .findFirst()
+                    .orElse(value);
+        }
         return Product.Promotion.builder()
                 .type(Product.PromotionType.valueOf(campaign.getType().name()))
-                .value(campaign.getValue())
+                .value(value)
                 .startTime(campaign.getStartTime())
                 .endTime(campaign.getEndTime())
                 .available(campaign.getActive())
