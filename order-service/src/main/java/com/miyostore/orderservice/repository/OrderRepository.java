@@ -13,4 +13,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findByUserId(Long userId, Pageable pageable);
 
     Page<Order> findByUserIdAndStatus(Long userId, Order.OrderStatus status, Pageable pageable);
+
+    Page<Order> findByStatus(Order.OrderStatus status, Pageable pageable);
 }

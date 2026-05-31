@@ -21,9 +21,15 @@ public class OrderEventListener {
     @RabbitListener(queues = "notification.order.placed")
     public void handleOrderPlaced(OrderPlacedEvent event) {
         log.info("Received OrderPlacedEvent for orderId={}", event.getOrderId());
+        // Notify customer
         emailService.sendOrderConfirmationEmail(
                 event.getUserEmail(),
                 event.getOrderId(),
+                event.getTotalAmount());
+        // Notify admin
+        emailService.sendAdminOrderNotification(
+                event.getOrderId(),
+                event.getUserEmail(),
                 event.getTotalAmount());
     }
 }

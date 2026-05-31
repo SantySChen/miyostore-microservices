@@ -6,6 +6,7 @@ import com.miyostore.common.exception.ResourceNotFoundException;
 import com.miyostore.orderservice.client.CartServiceClient;
 import com.miyostore.orderservice.dto.CreateOrderRequest;
 import com.miyostore.orderservice.dto.OrderResponse;
+import com.miyostore.orderservice.dto.UpdateOrderStatusRequest;
 import com.miyostore.orderservice.entity.Order;
 import com.miyostore.orderservice.entity.OrderItem;
 import com.miyostore.orderservice.messaging.OrderEventPublisher;
@@ -132,6 +133,30 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setStatus(Order.OrderStatus.CANCELLED);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    public Page<OrderResponse> getAllOrders(Order.OrderStatus status, Pageable pageable) {
+        if (status != null) {
+            return orderRepository.findByStatus(status, pageable).map(this::mapToResponse);
+        }
+        return orderRepository.findAll(pageable).map(this::mapToResponse);
+    }
+
+    @Override
+    public OrderResponse getOrderByIdAdmin(Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        return mapToResponse(order);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
+        order.setStatus(request.getStatus());
         return mapToResponse(orderRepository.save(order));
     }
 
