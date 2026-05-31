@@ -57,11 +57,6 @@
             <version>2.25.60</version>
         </dependency>
 
-        <!-- RabbitMQ - consume order.completed events to update SKU sold counts -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-amqp</artifactId>
-        </dependency>
 
         <!-- Redis - add later -->
         <!--

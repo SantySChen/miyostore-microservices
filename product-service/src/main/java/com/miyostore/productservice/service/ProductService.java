@@ -4,6 +4,7 @@ import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
 import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
+import com.miyostore.productservice.dto.UpdateSkuSoldRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -49,4 +50,10 @@ public interface ProductService {
 
     /** Latest N products sorted by createdAt descending. */
     List<ProductSummaryResponse> getNewest(int limit);
+
+    /**
+     * Increments skus[].sold for each item when an order is completed.
+     * Called internally by order-service via HTTP.
+     */
+    void updateSkuSold(UpdateSkuSoldRequest request);
 }

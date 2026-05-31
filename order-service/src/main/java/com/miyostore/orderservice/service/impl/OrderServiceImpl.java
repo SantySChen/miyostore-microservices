@@ -1,10 +1,10 @@
 package com.miyostore.orderservice.service.impl;
 
-import com.miyostore.common.event.OrderCompletedEvent;
 import com.miyostore.common.event.OrderPlacedEvent;
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
 import com.miyostore.orderservice.client.CartServiceClient;
+import com.miyostore.orderservice.client.ProductServiceClient;
 import com.miyostore.orderservice.dto.CreateOrderRequest;
 import com.miyostore.orderservice.dto.OrderResponse;
 import com.miyostore.orderservice.dto.UpdateOrderStatusRequest;
@@ -35,6 +35,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final CartServiceClient cartServiceClient;
     private final OrderEventPublisher eventPublisher;
+    private final ProductServiceClient productServiceClient;
 
     @Override
     @Transactional
@@ -160,20 +161,19 @@ public class OrderServiceImpl implements OrderService {
         order.setStatus(request.getStatus());
         Order saved = orderRepository.save(order);
 
-        // When order is completed, publish event so product-service can update SKU sold counts
-        if (request.getStatus() == Order.OrderStatus.COMPLETED) {
-            List<OrderCompletedEvent.OrderItemDetail> itemDetails = saved.getItems().stream()
-                    .map(item -> OrderCompletedEvent.OrderItemDetail.builder()
-                            .productId(item.getProductId())
-                            .skuId(item.getSkuId())
-                            .quantity(item.getQuantity())
-                            .build())
-                    .collect(Collectors.toList());
-
-            eventPublisher.publishOrderCompleted(OrderCompletedEvent.builder()
-                    .orderId(saved.getId())
-                    .items(itemDetails)
-                    .build());
+        // When order is completed, call product-service to increment SKU sold counts
+        if (request.getStatus() == Order.OrderStatus.COMPLETED && saved.getItems() != null) {
+            try {
+                List<ProductServiceClient.UpdateSkuSoldRequest.Item> items = saved.getItems().stream()
+                        .map(item -> new ProductServiceClient.UpdateSkuSoldRequest.Item(
+                                item.getProductId(), item.getSkuId(), item.getQuantity()))
+                        .collect(Collectors.toList());
+                productServiceClient.updateSkuSold(
+                        new ProductServiceClient.UpdateSkuSoldRequest(items));
+                log.info("Updated SKU sold counts for orderId={}", saved.getId());
+            } catch (Exception e) {
+                log.warn("Failed to update SKU sold counts for orderId={}: {}", saved.getId(), e.getMessage());
+            }
         }
 
         return mapToResponse(saved);

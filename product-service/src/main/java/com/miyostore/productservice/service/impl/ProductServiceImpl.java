@@ -6,6 +6,7 @@ import com.miyostore.productservice.dto.ProductRequest;
 import com.miyostore.productservice.dto.ProductResponse;
 import com.miyostore.productservice.dto.ProductSearchResult;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
+import com.miyostore.productservice.dto.UpdateSkuSoldRequest;
 import com.miyostore.productservice.entity.Product;
 import com.miyostore.productservice.entity.Promotion;
 import com.miyostore.productservice.repository.CategoryRepository;
@@ -200,6 +201,24 @@ public class ProductServiceImpl implements ProductService {
         return mongoTemplate.find(query, Product.class).stream()
                 .map(p -> mapToSummary(p, campaigns))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public void updateSkuSold(UpdateSkuSoldRequest request) {
+        if (request.getItems() == null || request.getItems().isEmpty()) return;
+
+        for (UpdateSkuSoldRequest.Item item : request.getItems()) {
+            org.springframework.data.mongodb.core.query.Query query =
+                    new org.springframework.data.mongodb.core.query.Query(
+                            org.springframework.data.mongodb.core.query.Criteria
+                                    .where("_id").is(item.getProductId())
+                                    .and("skus.skuId").is(item.getSkuId())
+                    );
+            org.springframework.data.mongodb.core.query.Update update =
+                    new org.springframework.data.mongodb.core.query.Update()
+                            .inc("skus.$.sold", item.getQuantity());
+            mongoTemplate.updateFirst(query, update, "products");
+        }
     }
 
     // ── Search ranking helpers ────────────────────────────────────────────────
