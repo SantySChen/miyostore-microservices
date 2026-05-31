@@ -23,6 +23,18 @@ public class ProductController {
 
     private final ProductService productService;
 
+    @GetMapping("/top-selling")
+    public ApiResponse<List<ProductSummaryResponse>> getTopSelling(
+            @RequestParam(defaultValue = "20") int limit) {
+        return ApiResponse.ok(productService.getTopSelling(Math.min(limit, 100)));
+    }
+
+    @GetMapping("/newest")
+    public ApiResponse<List<ProductSummaryResponse>> getNewest(
+            @RequestParam(defaultValue = "20") int limit) {
+        return ApiResponse.ok(productService.getNewest(Math.min(limit, 100)));
+    }
+
     @GetMapping("/summary")
     public ApiResponse<Page<ProductSummaryResponse>> getProductSummaries(
             @RequestParam(required = false) String categoryId,

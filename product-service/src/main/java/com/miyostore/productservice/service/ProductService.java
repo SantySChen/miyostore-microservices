@@ -43,4 +43,10 @@ public interface ProductService {
     Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable);
 
     List<ProductResponse> getProductsByIds(List<String> ids);
+
+    /** Top N products sorted by total SKU sold (sum of all skus.sold). */
+    List<ProductSummaryResponse> getTopSelling(int limit);
+
+    /** Latest N products sorted by createdAt descending. */
+    List<ProductSummaryResponse> getNewest(int limit);
 }

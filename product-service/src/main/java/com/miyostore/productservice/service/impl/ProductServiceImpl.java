@@ -16,7 +16,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -163,6 +166,37 @@ public class ProductServiceImpl implements ProductService {
                 .sorted(Comparator.comparingInt((Product p) -> -computeRankScore(p, trimmed, now)))
                 .limit(limit)
                 .map(this::mapToSearchResult)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getTopSelling(int limit) {
+        // Aggregation: sum all skus.sold per product, sort desc, take top N
+        Aggregation agg = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("active").is(true)),
+                Aggregation.addFields()
+                        .addFieldWithValue("totalSold",
+                                new org.bson.Document("$sum", "$skus.sold"))
+                        .build(),
+                Aggregation.sort(Sort.by(Sort.Direction.DESC, "totalSold")),
+                Aggregation.limit(limit)
+        );
+        AggregationResults<Product> results =
+                mongoTemplate.aggregate(agg, "products", Product.class);
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return results.getMappedResults().stream()
+                .map(p -> mapToSummary(p, campaigns))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getNewest(int limit) {
+        Query query = new Query(Criteria.where("active").is(true))
+                .with(Sort.by(Sort.Direction.DESC, "createdAt"))
+                .limit(limit);
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return mongoTemplate.find(query, Product.class).stream()
+                .map(p -> mapToSummary(p, campaigns))
                 .collect(Collectors.toList());
     }
 
