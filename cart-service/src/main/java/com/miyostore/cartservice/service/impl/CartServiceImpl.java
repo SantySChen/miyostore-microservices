@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -81,7 +82,8 @@ public class CartServiceImpl implements CartService {
                 items.add(newItem);
             }
 
-            return mapToResponse(cartRepository.save(cart));
+            // Reuse the already-fetched product to skip a second product-service call
+            return mapToResponse(cartRepository.save(cart), Map.of(product.id(), product));
         });
     }
 
@@ -198,6 +200,11 @@ public class CartServiceImpl implements CartService {
     }
 
     private CartResponse mapToResponse(Cart cart) {
+        return mapToResponse(cart, Map.of());
+    }
+
+    private CartResponse mapToResponse(Cart cart,
+            Map<String, ProductServiceClient.ProductResponse> prefetched) {
         CartResponse response = new CartResponse();
         response.setCartId(cart.getId());
         response.setUserId(cart.getUserId());
@@ -206,13 +213,15 @@ public class CartServiceImpl implements CartService {
         BigDecimal totalPrice = BigDecimal.ZERO;
         int totalItems = 0;
 
-        // Collect distinct product IDs and fetch all in one call
+        // Only fetch products not already in the prefetch cache
         List<String> productIds = cart.getItems().stream()
                 .map(Cart.CartItem::getProductId)
                 .distinct()
+                .filter(id -> !prefetched.containsKey(id))
                 .collect(Collectors.toList());
 
-        Map<String, ProductServiceClient.ProductResponse> productMap = fetchProductsBatch(productIds);
+        Map<String, ProductServiceClient.ProductResponse> productMap = new HashMap<>(prefetched);
+        productMap.putAll(fetchProductsBatch(productIds));
 
         for (Cart.CartItem item : cart.getItems()) {
             CartResponse.CartItemResponse itemResponse = new CartResponse.CartItemResponse();

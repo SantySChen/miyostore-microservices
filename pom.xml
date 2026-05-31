@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
+        <version>3.3.11</version>
         <relativePath/>
     </parent>
 
@@ -20,8 +20,9 @@
 
     <properties>
         <java.version>17</java.version>
-        <spring-cloud.version>2023.0.1</spring-cloud.version>
+        <spring-cloud.version>2023.0.4</spring-cloud.version>
         <jjwt.version>0.11.5</jjwt.version>
+        <jackson-bom.version>2.17.3</jackson-bom.version>
     </properties>
 
     <dependencyManagement>
