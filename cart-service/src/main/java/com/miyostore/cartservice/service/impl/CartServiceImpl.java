@@ -11,9 +11,14 @@ import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -34,6 +39,7 @@ public class CartServiceImpl implements CartService {
 
     private final CartRepository cartRepository;
     private final ProductServiceClient productServiceClient;
+    private final MongoTemplate mongoTemplate;
 
     @Override
     public CartResponse getCart(Long userId) {
@@ -124,10 +130,35 @@ public class CartServiceImpl implements CartService {
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
+    /**
+     * Atomically finds the cart for the user, or creates one if it doesn't exist.
+     * Uses MongoDB findAndModify with upsert=true to eliminate race conditions
+     * that would otherwise cause E11000 duplicate key errors.
+     */
     private Cart getOrCreateCart(Long userId) {
-        return cartRepository.findByUserId(userId)
-                .orElseGet(() -> cartRepository.save(
-                        Cart.builder().userId(userId).build()));
+        Query query = Query.query(Criteria.where("userId").is(userId));
+        Update update = new Update()
+                .setOnInsert("userId", userId)
+                .setOnInsert("items", new ArrayList<>())
+                .setOnInsert("version", 0L);
+        FindAndModifyOptions options = FindAndModifyOptions.options()
+                .upsert(true)
+                .returnNew(true);
+
+        try {
+            Cart cart = mongoTemplate.findAndModify(query, update, options, Cart.class);
+            if (cart == null) {
+                // fallback: upsert succeeded but returnNew didn't get the document
+                return cartRepository.findByUserId(userId)
+                        .orElseThrow(() -> new BusinessException("Failed to initialize cart"));
+            }
+            return cart;
+        } catch (DuplicateKeyException e) {
+            // Extremely rare: two concurrent upserts - just fetch the existing cart
+            log.warn("Concurrent cart creation for userId {}, fetching existing", userId);
+            return cartRepository.findByUserId(userId)
+                    .orElseThrow(() -> new BusinessException("Failed to initialize cart"));
+        }
     }
 
     private ProductServiceClient.ProductResponse getProduct(String productId) {
