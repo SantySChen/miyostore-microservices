@@ -4,6 +4,7 @@ import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
 import com.miyostore.common.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -42,6 +43,13 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining(", "));
         return ApiResponse.error(errors);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiResponse<Void> handleConflict(OptimisticLockingFailureException ex) {
+        log.warn("Cart update conflict after retries: {}", ex.getMessage());
+        return ApiResponse.error("Cart was modified concurrently, please try again");
     }
 
     @ExceptionHandler(Exception.class)

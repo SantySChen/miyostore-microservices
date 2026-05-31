@@ -13,6 +13,24 @@ product:
   service:
     url: ${PRODUCT_SERVICE_URL}
 
+feign:
+  circuitbreaker:
+    enabled: true
+  client:
+    config:
+      product-service:
+        connectTimeout: 2000   # 2s to establish connection
+        readTimeout: 5000      # 5s to wait for response
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      product-service:
+        slidingWindowSize: 10              # last 10 calls
+        failureRateThreshold: 50           # open if ≥50% fail
+        waitDurationInOpenState: 10s       # stay open 10s before retrying
+        permittedNumberOfCallsInHalfOpenState: 3
+
 logging:
   level:
     com.miyostore: INFO
