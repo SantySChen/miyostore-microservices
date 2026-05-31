@@ -1,14 +1,19 @@
 package com.miyostore.productservice.service.impl;
 
 import com.miyostore.common.exception.ResourceNotFoundException;
+import com.miyostore.productservice.dto.ActivePromotionResponse;
+import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.dto.PromotionItemRequest;
 import com.miyostore.productservice.dto.PromotionItemResponse;
 import com.miyostore.productservice.dto.PromotionRequest;
 import com.miyostore.productservice.dto.PromotionResponse;
 import com.miyostore.productservice.entity.Promotion;
 import com.miyostore.productservice.repository.PromotionRepository;
+import com.miyostore.productservice.service.ProductService;
 import com.miyostore.productservice.service.PromotionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -17,10 +22,20 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class PromotionServiceImpl implements PromotionService {
 
     private final PromotionRepository promotionRepository;
+
+    // @Lazy breaks the potential circular dependency (ProductServiceImpl → PromotionRepository,
+    // PromotionServiceImpl → ProductService)
+    private final ProductService productService;
+
+    @Autowired
+    public PromotionServiceImpl(PromotionRepository promotionRepository,
+                                 @Lazy ProductService productService) {
+        this.promotionRepository = promotionRepository;
+        this.productService = productService;
+    }
 
     @Override
     public PromotionResponse createPromotion(PromotionRequest request) {
@@ -58,6 +73,13 @@ public class PromotionServiceImpl implements PromotionService {
     public List<PromotionResponse> getActivePromotions() {
         return findCurrentlyActive().stream()
                 .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ActivePromotionResponse> getActivePromotionsWithProducts() {
+        return findCurrentlyActive().stream()
+                .map(this::mapToActiveResponse)
                 .collect(Collectors.toList());
     }
 
@@ -166,5 +188,44 @@ public class PromotionServiceImpl implements PromotionService {
         return items.stream()
                 .map(i -> new PromotionItemResponse(i.getTargetId(), i.getValue()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Builds an {@link ActivePromotionResponse} by embedding participating product summaries.
+     * <ul>
+     *   <li>PRODUCT scope – items are productIds → fetch summaries by product ID</li>
+     *   <li>SKU scope     – items are skuIds    → fetch parent product summaries</li>
+     *   <li>CATEGORY scope – items are categoryIds → fetch summaries by category</li>
+     *   <li>STORE_WIDE    – no items; products list is empty (applies to everything)</li>
+     * </ul>
+     */
+    private ActivePromotionResponse mapToActiveResponse(Promotion p) {
+        ActivePromotionResponse resp = new ActivePromotionResponse();
+        resp.setId(p.getId());
+        resp.setName(p.getName());
+        resp.setType(p.getType());
+        resp.setDefaultValue(p.getDefaultValue());
+        resp.setStartTime(p.getStartTime());
+        resp.setEndTime(p.getEndTime());
+        resp.setScope(p.getScope());
+
+        List<String> targetIds = p.getItems() == null ? List.of()
+                : p.getItems().stream()
+                        .map(Promotion.PromotionItem::getTargetId)
+                        .collect(Collectors.toList());
+
+        List<ProductSummaryResponse> products;
+        if (p.getScope() == null || p.getScope() == Promotion.Scope.STORE_WIDE || targetIds.isEmpty()) {
+            products = new ArrayList<>();
+        } else {
+            products = switch (p.getScope()) {
+                case PRODUCT  -> productService.getProductSummariesByIds(targetIds);
+                case SKU      -> productService.getProductSummariesBySkuIds(targetIds);
+                case CATEGORY -> productService.getProductSummariesByCategoryIds(targetIds);
+                default       -> new ArrayList<>();
+            };
+        }
+        resp.setProducts(products);
+        return resp;
     }
 }

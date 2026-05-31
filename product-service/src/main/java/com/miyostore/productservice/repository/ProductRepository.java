@@ -39,4 +39,11 @@ public interface ProductRepository extends MongoRepository<Product, String> {
            "'promotion.startTime': { '$lte': ?0 }, " +
            "'promotion.endTime':   { '$gte': ?0 } } } }")
     Page<Product> findProductsWithActivePromotion(LocalDateTime now, Pageable pageable);
+
+    /** Find all products that contain at least one SKU whose skuId is in the given set. */
+    @Query("{ 'skus.skuId': { '$in': ?0 } }")
+    List<Product> findBySkusSkuIdIn(Collection<String> skuIds);
+
+    /** Find products belonging to any of the given category IDs (non-pageable). */
+    List<Product> findByCategoryIdIn(Collection<String> categoryIds);
 }

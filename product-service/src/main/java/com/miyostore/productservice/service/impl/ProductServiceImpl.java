@@ -152,6 +152,33 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    public List<ProductSummaryResponse> getProductSummariesByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return productRepository.findAllById(ids).stream()
+                .map(p -> mapToSummary(p, campaigns))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getProductSummariesBySkuIds(List<String> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) return List.of();
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return productRepository.findBySkusSkuIdIn(skuIds).stream()
+                .map(p -> mapToSummary(p, campaigns))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ProductSummaryResponse> getProductSummariesByCategoryIds(List<String> categoryIds) {
+        if (categoryIds == null || categoryIds.isEmpty()) return List.of();
+        List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        return productRepository.findByCategoryIdIn(categoryIds).stream()
+                .map(p -> mapToSummary(p, campaigns))
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<ProductSearchResult> autocomplete(String query, int limit) {
         if (query == null || query.isBlank()) return List.of();
 

@@ -52,6 +52,24 @@ public interface ProductService {
     List<ProductSummaryResponse> getNewest(int limit);
 
     /**
+     * Returns product summaries for the given product IDs.
+     * Used by the promotions endpoint to embed participating products.
+     */
+    List<ProductSummaryResponse> getProductSummariesByIds(List<String> ids);
+
+    /**
+     * Returns product summaries for products that own at least one of the given SKU IDs.
+     * Used by the promotions endpoint (SKU-scope campaigns).
+     */
+    List<ProductSummaryResponse> getProductSummariesBySkuIds(List<String> skuIds);
+
+    /**
+     * Returns product summaries for products in any of the given category IDs.
+     * Used by the promotions endpoint (CATEGORY-scope campaigns).
+     */
+    List<ProductSummaryResponse> getProductSummariesByCategoryIds(List<String> categoryIds);
+
+    /**
      * Increments skus[].sold for each item when an order is completed.
      * Called internally by order-service via HTTP.
      */

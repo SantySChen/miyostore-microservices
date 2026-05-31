@@ -1,5 +1,6 @@
 package com.miyostore.productservice.service;
 
+import com.miyostore.productservice.dto.ActivePromotionResponse;
 import com.miyostore.productservice.dto.PromotionItemRequest;
 import com.miyostore.productservice.dto.PromotionItemResponse;
 import com.miyostore.productservice.dto.PromotionRequest;
@@ -21,6 +22,12 @@ public interface PromotionService {
     List<PromotionResponse> getAllPromotions();
 
     List<PromotionResponse> getActivePromotions();
+
+    /**
+     * Returns active promotions enriched with participating product summaries.
+     * Used by the public /active endpoint for banners, badges, etc.
+     */
+    List<ActivePromotionResponse> getActivePromotionsWithProducts();
 
     /** Returns all currently active Promotion entities (used internally by ProductService). */
     List<Promotion> findCurrentlyActive();

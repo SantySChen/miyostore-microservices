@@ -1,6 +1,7 @@
 package com.miyostore.productservice.controller;
 
 import com.miyostore.common.response.ApiResponse;
+import com.miyostore.productservice.dto.ActivePromotionResponse;
 import com.miyostore.productservice.dto.PromotionItemRequest;
 import com.miyostore.productservice.dto.PromotionItemResponse;
 import com.miyostore.productservice.dto.PromotionRequest;
@@ -21,10 +22,10 @@ public class PromotionController {
 
     private final PromotionService promotionService;
 
-    /** Public: anyone can see active promotions (for banners, badges, etc.) */
+    /** Public: anyone can see active promotions with their participating product summaries. */
     @GetMapping("/active")
-    public ApiResponse<List<PromotionResponse>> getActivePromotions() {
-        return ApiResponse.ok(promotionService.getActivePromotions());
+    public ApiResponse<List<ActivePromotionResponse>> getActivePromotions() {
+        return ApiResponse.ok(promotionService.getActivePromotionsWithProducts());
     }
 
     /** Admin only */
