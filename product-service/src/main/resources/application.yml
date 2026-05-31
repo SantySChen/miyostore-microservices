@@ -6,6 +6,12 @@ spring:
     mongodb:
       uri: ${MONGODB_URI}
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+
 server:
   port: ${PORT:8082}
 

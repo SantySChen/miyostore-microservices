@@ -1,5 +1,6 @@
 package com.miyostore.orderservice.service.impl;
 
+import com.miyostore.common.event.OrderCompletedEvent;
 import com.miyostore.common.event.OrderPlacedEvent;
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
@@ -157,7 +158,25 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId));
         order.setStatus(request.getStatus());
-        return mapToResponse(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+
+        // When order is completed, publish event so product-service can update SKU sold counts
+        if (request.getStatus() == Order.OrderStatus.COMPLETED) {
+            List<OrderCompletedEvent.OrderItemDetail> itemDetails = saved.getItems().stream()
+                    .map(item -> OrderCompletedEvent.OrderItemDetail.builder()
+                            .productId(item.getProductId())
+                            .skuId(item.getSkuId())
+                            .quantity(item.getQuantity())
+                            .build())
+                    .collect(Collectors.toList());
+
+            eventPublisher.publishOrderCompleted(OrderCompletedEvent.builder()
+                    .orderId(saved.getId())
+                    .items(itemDetails)
+                    .build());
+        }
+
+        return mapToResponse(saved);
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
