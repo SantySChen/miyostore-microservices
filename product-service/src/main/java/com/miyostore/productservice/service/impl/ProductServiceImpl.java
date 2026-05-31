@@ -380,9 +380,10 @@ public class ProductServiceImpl implements ProductService {
                                 promo.getValue().divide(java.math.BigDecimal.valueOf(100),
                                         10, java.math.RoundingMode.HALF_UP))));
                 case FIXED -> skuResponse.setEffectivePrice(sku.getPrice().subtract(promo.getValue()));
-                case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice());
+                case LIMITED_TIME -> skuResponse.setEffectivePrice(sku.getPrice()); // no discount, just timed
             }
-            skuResponse.setInStock(promo.getType() != Product.PromotionType.LIMITED_TIME);
+            // All active promotions mean the item IS in stock (available during window)
+            skuResponse.setInStock(true);
 
         } else {
             skuResponse.setOnPromotion(false);
