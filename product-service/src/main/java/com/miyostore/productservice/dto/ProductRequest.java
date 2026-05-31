@@ -36,6 +36,9 @@ public class ProductRequest {
 
     private String externalUrl;
 
+    /** Controls whether the product is visible. Defaults to true. */
+    private Boolean active;
+
     @NotEmpty(message = "At least one SKU is required")
     @Valid
     private List<SkuRequest> skus;

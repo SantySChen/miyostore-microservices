@@ -322,6 +322,7 @@ public class ProductServiceImpl implements ProductService {
                 .images(request.getImages())
                 .attributeOptions(attributeOptions)
                 .externalUrl(request.getExternalUrl())
+                .active(request.getActive() != null ? request.getActive() : true)
                 .skus(skus)
                 .build();
     }
