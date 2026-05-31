@@ -20,6 +20,7 @@ public interface ProductRepository extends MongoRepository<Product, String> {
     List<Product> findByActiveTrue();
     List<Product> findByTagsContainingAndActiveTrue(String tag);
     boolean existsByNameAndActiveTrue(String name);
+    List<Product> findByCategoryId(String categoryId);
 
     @Query("{ 'active': true, 'skus': { '$elemMatch': { " +
            "'promotion.type': 'LIMITED_TIME', " +
@@ -30,8 +31,10 @@ public interface ProductRepository extends MongoRepository<Product, String> {
     Page<Product> findByCategoryIdAndActiveTrue(String categoryId, Pageable pageable);
     Page<Product> findByActiveTrue(Pageable pageable);
     Page<Product> findByCategoryIdInAndActiveTrue(Collection<String> categoryIds, Pageable pageable);
+    Page<Product> findByCategoryId(String categoryId, Pageable pageable);
+    Page<Product> findByCategoryIdIn(Collection<String> categoryIds, Pageable pageable);
 
-    @Query("{ 'active': true, 'skus': { '$elemMatch': { " +
+    @Query("{ 'skus': { '$elemMatch': { " +
            "'promotion.available': true, " +
            "'promotion.startTime': { '$lte': ?0 }, " +
            "'promotion.endTime':   { '$gte': ?0 } } } }")

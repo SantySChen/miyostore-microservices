@@ -89,8 +89,8 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductResponse> getProducts(String categoryId) {
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         List<Product> products = (categoryId != null)
-                ? productRepository.findByCategoryIdAndActiveTrue(categoryId)
-                : productRepository.findByActiveTrue();
+                ? productRepository.findByCategoryId(categoryId)
+                : productRepository.findAll();
         return products.stream().map(p -> mapToResponse(p, campaigns)).collect(Collectors.toList());
     }
 
@@ -99,14 +99,13 @@ public class ProductServiceImpl implements ProductService {
         if (keyword == null || keyword.isBlank()) return List.of();
 
         String trimmed = keyword.trim();
-        Query query = new Query(new Criteria().andOperator(
-                Criteria.where("active").is(true),
+        Query query = new Query(
                 new Criteria().orOperator(
                         Criteria.where("name").regex(trimmed, "i"),
                         Criteria.where("tags").regex(trimmed, "i"),
                         Criteria.where("description").regex(trimmed, "i")
                 )
-        ));
+        );
 
         List<Product> results = mongoTemplate.find(query, Product.class);
         LocalDateTime now = LocalDateTime.now();
@@ -129,8 +128,8 @@ public class ProductServiceImpl implements ProductService {
     public Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable) {
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         Page<Product> products = (categoryId != null)
-                ? productRepository.findByCategoryIdAndActiveTrue(categoryId, pageable)
-                : productRepository.findByActiveTrue(pageable);
+                ? productRepository.findByCategoryId(categoryId, pageable)
+                : productRepository.findAll(pageable);
         return products.map(p -> mapToSummary(p, campaigns));
     }
 
@@ -138,7 +137,7 @@ public class ProductServiceImpl implements ProductService {
     public Page<ProductSummaryResponse> getProductsByCategory(String categoryId, Pageable pageable) {
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
         Set<String> ids = collectDescendantIds(categoryId);
-        return productRepository.findByCategoryIdInAndActiveTrue(ids, pageable)
+        return productRepository.findByCategoryIdIn(ids, pageable)
                 .map(p -> mapToSummary(p, campaigns));
     }
 
@@ -156,14 +155,13 @@ public class ProductServiceImpl implements ProductService {
         if (query == null || query.isBlank()) return List.of();
 
         String trimmed = query.trim();
-        Query mongoQuery = new Query(new Criteria().andOperator(
-                Criteria.where("active").is(true),
+        Query mongoQuery = new Query(
                 new Criteria().orOperator(
                         Criteria.where("name").regex(trimmed, "i"),
                         Criteria.where("tags").regex(trimmed, "i"),
                         Criteria.where("description").regex(trimmed, "i")
                 )
-        ));
+        );
 
         LocalDateTime now = LocalDateTime.now();
         return mongoTemplate.find(mongoQuery, Product.class)
@@ -178,7 +176,6 @@ public class ProductServiceImpl implements ProductService {
     public List<ProductSummaryResponse> getTopSelling(int limit) {
         // Aggregation: sum all skus.sold per product, sort desc, take top N
         Aggregation agg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("active").is(true)),
                 Aggregation.addFields()
                         .addFieldWithValue("totalSold",
                                 new org.bson.Document("$sum", "$skus.sold"))
@@ -196,7 +193,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductSummaryResponse> getNewest(int limit) {
-        Query query = new Query(Criteria.where("active").is(true))
+        Query query = new Query()
                 .with(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .limit(limit);
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
