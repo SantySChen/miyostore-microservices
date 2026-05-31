@@ -46,9 +46,9 @@ public class Product {
     // Main product images
     private List<String> images;
 
-    // Defines what attribute dimensions this product has
-    // e.g. ["颜色", "尺寸"]
-    private List<String> attributeKeys;
+    // Defines attribute dimensions and their possible values
+    // e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]}
+    private Map<String, List<String>> attributeOptions;
 
     // Optional external link
     private String externalUrl;

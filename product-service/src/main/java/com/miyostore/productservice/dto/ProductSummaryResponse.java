@@ -21,8 +21,8 @@ public class ProductSummaryResponse {
     /** First product-level image (fallback for SKUs without images). */
     private String image;
 
-    /** Ordered attribute dimension names, e.g. ["颜色", "尺寸"] — drives selector order on card. */
-    private List<String> attributeKeys;
+    /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} — drives variant selectors on card. */
+    private Map<String, List<String>> attributeOptions;
 
     private List<SkuSummary> skus;
 

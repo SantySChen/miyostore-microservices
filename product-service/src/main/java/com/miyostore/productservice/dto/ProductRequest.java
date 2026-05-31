@@ -31,7 +31,8 @@ public class ProductRequest {
 
     private List<String> images;
 
-    private List<String> attributeKeys;
+    /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} */
+    private Map<String, List<String>> attributeOptions;
 
     private String externalUrl;
 
