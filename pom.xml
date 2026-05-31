@@ -22,7 +22,7 @@
         <java.version>17</java.version>
         <spring-cloud.version>2023.0.4</spring-cloud.version>
         <jjwt.version>0.11.5</jjwt.version>
-        <jackson-bom.version>2.17.3</jackson-bom.version>
+        <jackson-bom.version>2.18.4</jackson-bom.version>
     </properties>
 
     <dependencyManagement>
