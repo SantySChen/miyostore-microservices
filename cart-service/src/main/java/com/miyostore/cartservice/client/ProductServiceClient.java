@@ -15,7 +15,8 @@ import java.util.Map;
 /**
  * Feign client to call product-service for real-time price and stock info.
  */
-@FeignClient(name = "product-service", url = "${product.service.url}")
+@FeignClient(name = "product-service", url = "${product.service.url}",
+        fallbackFactory = ProductServiceClientFallbackFactory.class)
 public interface ProductServiceClient {
 
     @GetMapping("/api/products/{id}")

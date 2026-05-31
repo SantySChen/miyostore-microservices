@@ -13,11 +13,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import org.springframework.dao.OptimisticLockingFailureException;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -40,76 +43,83 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public CartResponse addItem(Long userId, AddCartItemRequest request) {
-        // Validate product and SKU exist in product-service
+        // Validate outside retry — product-service call is not idempotent-safe to repeat
         ProductServiceClient.ProductResponse product = getProduct(request.getProductId());
         ProductServiceClient.SkuResponse sku = getSku(product, request.getSkuId());
 
-        // Check if LIMITED_TIME promotion has expired
         if (!sku.inStock()) {
             throw new BusinessException("This item is currently out of stock");
         }
 
-        Cart cart = getOrCreateCart(userId);
-        List<Cart.CartItem> items = cart.getItems();
+        return withRetry(() -> {
+            Cart cart = getOrCreateCart(userId);
+            List<Cart.CartItem> items = cart.getItems();
 
-        // If item already exists, increase quantity
-        Optional<Cart.CartItem> existing = items.stream()
-                .filter(i -> i.getProductId().equals(request.getProductId())
-                        && i.getSkuId().equals(request.getSkuId()))
-                .findFirst();
+            Optional<Cart.CartItem> existing = items.stream()
+                    .filter(i -> i.getProductId().equals(request.getProductId())
+                            && i.getSkuId().equals(request.getSkuId()))
+                    .findFirst();
 
-        if (existing.isPresent()) {
-            existing.get().setQuantity(existing.get().getQuantity() + request.getQuantity());
-        } else {
-            Cart.CartItem newItem = Cart.CartItem.builder()
-                    .productId(request.getProductId())
-                    .skuId(request.getSkuId())
-                    .productName(product.name())
-                    .skuAttributes(sku.attributes())
-                    .imageUrl(sku.imageUrls() != null && !sku.imageUrls().isEmpty()
-                            ? sku.imageUrls().get(0) : null)
-                    .quantity(request.getQuantity())
-                    .build();
-            items.add(newItem);
-        }
+            if (existing.isPresent()) {
+                existing.get().setQuantity(existing.get().getQuantity() + request.getQuantity());
+            } else {
+                Cart.CartItem newItem = Cart.CartItem.builder()
+                        .productId(request.getProductId())
+                        .skuId(request.getSkuId())
+                        .productName(product.name())
+                        .skuAttributes(sku.attributes())
+                        .imageUrl(sku.imageUrls() != null && !sku.imageUrls().isEmpty()
+                                ? sku.imageUrls().get(0) : null)
+                        .quantity(request.getQuantity())
+                        .build();
+                items.add(newItem);
+            }
 
-        return mapToResponse(cartRepository.save(cart));
+            return mapToResponse(cartRepository.save(cart));
+        });
     }
 
     @Override
     public CartResponse updateItem(Long userId, String productId, String skuId,
                                    UpdateCartItemRequest request) {
-        Cart cart = getOrCreateCart(userId);
+        return withRetry(() -> {
+            Cart cart = getOrCreateCart(userId);
 
-        cart.getItems().stream()
-                .filter(i -> i.getProductId().equals(productId)
-                        && i.getSkuId().equals(skuId))
-                .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Cart item", skuId))
-                .setQuantity(request.getQuantity());
+            cart.getItems().stream()
+                    .filter(i -> i.getProductId().equals(productId)
+                            && i.getSkuId().equals(skuId))
+                    .findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("Cart item", skuId))
+                    .setQuantity(request.getQuantity());
 
-        return mapToResponse(cartRepository.save(cart));
+            return mapToResponse(cartRepository.save(cart));
+        });
     }
 
     @Override
     public CartResponse removeItem(Long userId, String productId, String skuId) {
-        Cart cart = getOrCreateCart(userId);
+        return withRetry(() -> {
+            Cart cart = getOrCreateCart(userId);
 
-        boolean removed = cart.getItems().removeIf(
-                i -> i.getProductId().equals(productId) && i.getSkuId().equals(skuId));
+            boolean removed = cart.getItems().removeIf(
+                    i -> i.getProductId().equals(productId) && i.getSkuId().equals(skuId));
 
-        if (!removed) {
-            throw new ResourceNotFoundException("Cart item", skuId);
-        }
+            if (!removed) {
+                throw new ResourceNotFoundException("Cart item", skuId);
+            }
 
-        return mapToResponse(cartRepository.save(cart));
+            return mapToResponse(cartRepository.save(cart));
+        });
     }
 
     @Override
     public void clearCart(Long userId) {
-        Cart cart = getOrCreateCart(userId);
-        cart.setItems(new ArrayList<>());
-        cartRepository.save(cart);
+        withRetry(() -> {
+            Cart cart = getOrCreateCart(userId);
+            cart.setItems(new ArrayList<>());
+            cartRepository.save(cart);
+            return null;
+        });
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -202,6 +212,20 @@ public class CartServiceImpl implements CartService {
         response.setTotalItems(totalItems);
 
         return response;
+    }
+
+    private static final int MAX_RETRIES = 3;
+
+    private <T> T withRetry(Supplier<T> operation) {
+        int attempts = 0;
+        while (true) {
+            try {
+                return operation.get();
+            } catch (OptimisticLockingFailureException e) {
+                if (++attempts >= MAX_RETRIES) throw e;
+                log.warn("Concurrent cart modification, retrying ({}/{})", attempts, MAX_RETRIES);
+            }
+        }
     }
 
     private Map<String, ProductServiceClient.ProductResponse> fetchProductsBatch(List<String> productIds) {
