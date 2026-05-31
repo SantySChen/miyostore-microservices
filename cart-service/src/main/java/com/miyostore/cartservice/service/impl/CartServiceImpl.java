@@ -74,8 +74,7 @@ public class CartServiceImpl implements CartService {
                         .skuId(request.getSkuId())
                         .productName(product.name())
                         .skuAttributes(sku.attributes())
-                        .imageUrl(sku.imageUrls() != null && !sku.imageUrls().isEmpty()
-                                ? sku.imageUrls().get(0) : null)
+                        .imageUrl(resolveImage(sku.imageUrls(), product.images()))
                         .quantity(request.getQuantity())
                         .build();
                 items.add(newItem);
@@ -231,6 +230,8 @@ public class CartServiceImpl implements CartService {
                     itemResponse.setEffectivePrice(sku.effectivePrice());
                     itemResponse.setOnPromotion(sku.onPromotion());
                     itemResponse.setInStock(sku.inStock());
+                    // Real-time image: SKU image preferred, fall back to product main image
+                    itemResponse.setImageUrl(resolveImage(sku.imageUrls(), product.images()));
 
                     BigDecimal subtotal = sku.effectivePrice()
                             .multiply(BigDecimal.valueOf(item.getQuantity()));
@@ -259,6 +260,13 @@ public class CartServiceImpl implements CartService {
     }
 
     private static final int MAX_RETRIES = 3;
+
+    /** Returns the first SKU image if available, otherwise the first product-level image. */
+    private String resolveImage(List<String> skuImages, List<String> productImages) {
+        if (skuImages != null && !skuImages.isEmpty()) return skuImages.get(0);
+        if (productImages != null && !productImages.isEmpty()) return productImages.get(0);
+        return null;
+    }
 
     private <T> T withRetry(Supplier<T> operation) {
         int attempts = 0;
