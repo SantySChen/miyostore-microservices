@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Lightweight product response for listing / card views.
@@ -25,6 +26,10 @@ public class ProductSummaryResponse {
     @Data
     public static class SkuSummary {
         private String skuId;
+
+        /** e.g. {"颜色": "红色", "尺寸": "S"} — used for variant selectors on cards. */
+        private Map<String, String> attributes;
+
         private BigDecimal price;
         private Integer sold;
 

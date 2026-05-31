@@ -279,6 +279,7 @@ public class ProductServiceImpl implements ProductService {
                 .map(sku -> {
                     ProductSummaryResponse.SkuSummary s = new ProductSummaryResponse.SkuSummary();
                     s.setSkuId(sku.getSkuId());
+                    s.setAttributes(sku.getAttributes());
                     s.setPrice(sku.getPrice());
                     s.setSold(sku.getSold());
                     s.setPromotion(sku.getPromotion());
