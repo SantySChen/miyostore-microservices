@@ -1,5 +1,7 @@
 package com.miyostore.productservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonView;
+import com.miyostore.productservice.config.JsonViews;
 import com.miyostore.productservice.entity.Product;
 import lombok.Data;
 
@@ -23,6 +25,10 @@ public class ProductSummaryResponse {
 
     /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} — drives variant selectors on card. */
     private Map<String, List<String>> attributeOptions;
+
+    /** Optional external link (e.g. supplier or product page URL). */
+    @JsonView(JsonViews.Admin.class)
+    private String externalUrl;
 
     private List<SkuSummary> skus;
 

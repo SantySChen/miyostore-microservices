@@ -2,6 +2,10 @@ spring:
   application:
     name: product-service
 
+  jackson:
+    mapper:
+      default-view-inclusion: true   # fields without @JsonView are always included
+
   data:
     mongodb:
       uri: ${MONGODB_URI}

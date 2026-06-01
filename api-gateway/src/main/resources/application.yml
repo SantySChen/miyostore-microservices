@@ -101,6 +101,13 @@ spring:
           filters:
             - JwtAuthFilter
 
+        - id: admin-product-service
+          uri: ${PRODUCT_SERVICE_URL}
+          predicates:
+            - Path=/api/admin/products/**
+          filters:
+            - JwtAuthFilter
+
         - id: cart-service
           uri: ${CART_SERVICE_URL}
           predicates:

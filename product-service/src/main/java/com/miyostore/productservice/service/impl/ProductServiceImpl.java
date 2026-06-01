@@ -454,6 +454,7 @@ public class ProductServiceImpl implements ProductService {
         response.setBrand(product.getBrand());
         response.setImage(productImage);
         response.setAttributeOptions(product.getAttributeOptions());
+        response.setExternalUrl(product.getExternalUrl());
         response.setSkus(skuSummaries);
         return response;
     }
