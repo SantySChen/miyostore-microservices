@@ -69,6 +69,9 @@ public class OrderServiceImpl implements OrderService {
                 .userEmail(userEmail)
                 .totalAmount(cart.totalPrice())
                 .shippingAddress(request.getShippingAddress())
+                .contactName(request.getContactName())
+                .phoneCountryCode(request.getPhoneCountryCode())
+                .phoneNumber(request.getPhoneNumber())
                 .build();
 
         // Link items to order
@@ -199,6 +202,9 @@ public class OrderServiceImpl implements OrderService {
         response.setTotalAmount(order.getTotalAmount());
         response.setStatus(order.getStatus());
         response.setShippingAddress(order.getShippingAddress());
+        response.setContactName(order.getContactName());
+        response.setPhoneCountryCode(order.getPhoneCountryCode());
+        response.setPhoneNumber(order.getPhoneNumber());
         response.setCreatedAt(order.getCreatedAt());
         response.setUpdatedAt(order.getUpdatedAt());
 

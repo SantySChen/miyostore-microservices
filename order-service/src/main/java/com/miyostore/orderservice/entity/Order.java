@@ -48,6 +48,18 @@ public class Order {
     @Column(nullable = false)
     private String shippingAddress;
 
+    /** 收件联系人姓名 */
+    @Column(nullable = false)
+    private String contactName;
+
+    /** 国家/地区电话区号，例如 +1、+86 */
+    @Column(nullable = false, length = 10)
+    private String phoneCountryCode;
+
+    /** 联系电话（不含区号） */
+    @Column(nullable = false, length = 20)
+    private String phoneNumber;
+
     @CreatedDate
     @Column(updatable = false)
     private LocalDateTime createdAt;

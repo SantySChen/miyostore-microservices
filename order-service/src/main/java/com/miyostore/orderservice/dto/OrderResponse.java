@@ -21,6 +21,9 @@ public class OrderResponse {
     private BigDecimal totalAmount;
     private Order.OrderStatus status;
     private String shippingAddress;
+    private String contactName;
+    private String phoneCountryCode;
+    private String phoneNumber;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
