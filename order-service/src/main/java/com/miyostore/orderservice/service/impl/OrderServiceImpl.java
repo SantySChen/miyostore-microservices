@@ -102,6 +102,10 @@ public class OrderServiceImpl implements OrderService {
                 .userEmail(userEmail)
                 .totalAmount(saved.getTotalAmount())
                 .items(itemDetails)
+                .shippingAddress(saved.getShippingAddress())
+                .contactName(saved.getContactName())
+                .phoneCountryCode(saved.getPhoneCountryCode())
+                .phoneNumber(saved.getPhoneNumber())
                 .build());
 
         return mapToResponse(saved);

@@ -42,11 +42,18 @@ public class EmailService {
     }
 
     public void sendOrderConfirmationEmail(String to, Long orderId, BigDecimal total,
-                                           List<OrderPlacedEvent.OrderItemDetail> items) {
+                                           List<OrderPlacedEvent.OrderItemDetail> items,
+                                           String shippingAddress, String contactName,
+                                           String phoneCountryCode, String phoneNumber) {
         String subject = "您的 MiyoStore 订单 #" + orderId + " 已确认";
         StringBuilder body = new StringBuilder();
         body.append("感谢您的下单！\n\n");
         body.append("订单编号：#").append(orderId).append("\n\n");
+        body.append("─────────────────────────\n");
+        body.append("📦 收货信息\n");
+        body.append("收件人：").append(contactName).append("\n");
+        body.append("电话：").append(phoneCountryCode).append(" ").append(phoneNumber).append("\n");
+        body.append("地址：").append(shippingAddress).append("\n");
         body.append("─────────────────────────\n");
         body.append(String.format("%-30s %5s  %12s\n", "商品", "数量", "小计"));
         body.append("─────────────────────────\n");
@@ -66,12 +73,19 @@ public class EmailService {
     }
 
     public void sendAdminOrderNotification(Long orderId, String userEmail, BigDecimal total,
-                                           List<OrderPlacedEvent.OrderItemDetail> items) {
+                                           List<OrderPlacedEvent.OrderItemDetail> items,
+                                           String shippingAddress, String contactName,
+                                           String phoneCountryCode, String phoneNumber) {
         String subject = "[MiyoStore 后台] 新订单 #" + orderId;
         StringBuilder body = new StringBuilder();
         body.append("收到新订单。\n\n");
         body.append("订单编号：#").append(orderId).append("\n");
         body.append("顾客邮箱：").append(userEmail).append("\n\n");
+        body.append("─────────────────────────\n");
+        body.append("📦 收货信息\n");
+        body.append("收件人：").append(contactName).append("\n");
+        body.append("电话：").append(phoneCountryCode).append(" ").append(phoneNumber).append("\n");
+        body.append("地址：").append(shippingAddress).append("\n");
         body.append("─────────────────────────\n");
         body.append(String.format("%-30s %5s  %12s\n", "商品", "数量", "小计"));
         body.append("─────────────────────────\n");

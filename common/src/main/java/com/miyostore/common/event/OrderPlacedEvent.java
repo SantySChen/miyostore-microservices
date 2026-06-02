@@ -24,6 +24,15 @@ public class OrderPlacedEvent {
     private BigDecimal totalAmount;
     private List<OrderItemDetail> items;
 
+    /** 收货地址 */
+    private String shippingAddress;
+    /** 收件联系人姓名 */
+    private String contactName;
+    /** 国家/地区电话区号，例如 +86 */
+    private String phoneCountryCode;
+    /** 联系电话（不含区号） */
+    private String phoneNumber;
+
     @Builder.Default
     private Instant occurredAt = Instant.now();
 

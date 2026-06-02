@@ -25,11 +25,19 @@ public class OrderEventListener {
                 event.getUserEmail(),
                 event.getOrderId(),
                 event.getTotalAmount(),
-                event.getItems());
+                event.getItems(),
+                event.getShippingAddress(),
+                event.getContactName(),
+                event.getPhoneCountryCode(),
+                event.getPhoneNumber());
         emailService.sendAdminOrderNotification(
                 event.getOrderId(),
                 event.getUserEmail(),
                 event.getTotalAmount(),
-                event.getItems());
+                event.getItems(),
+                event.getShippingAddress(),
+                event.getContactName(),
+                event.getPhoneCountryCode(),
+                event.getPhoneNumber());
     }
 }
