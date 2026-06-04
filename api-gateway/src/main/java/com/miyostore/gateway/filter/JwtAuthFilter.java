@@ -89,8 +89,26 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
         };
     }
 
+    /**
+     * Paths that bypass JWT validation even if this filter is mistakenly applied to them.
+     * Primary enforcement of public routes is done via application.yml (no JwtAuthFilter on those routes).
+     */
     private boolean isPublicPath(String path) {
-        return path.startsWith("/api/auth/");
+        return path.startsWith("/api/auth/")
+                || path.equals("/api/products/health")
+                || path.equals("/api/orders/health")
+                || path.equals("/api/cart/health")
+                || path.equals("/api/users/health")
+                || path.startsWith("/api/products/top-selling")
+                || path.startsWith("/api/products/newest")
+                || path.startsWith("/api/products/summary")
+                || path.startsWith("/api/products/on-promotion")
+                || path.startsWith("/api/products/by-category")
+                || path.startsWith("/api/products/search")
+                || path.startsWith("/api/products/autocomplete")
+                || path.startsWith("/api/categories/")
+                || path.startsWith("/api/banners/")
+                || path.equals("/api/promotions/active");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange) {
