@@ -1,7 +1,7 @@
 package com.miyostore.productservice.dto;
 
 import com.fasterxml.jackson.annotation.JsonView;
-import com.miyostore.productservice.config.JsonViews;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.productservice.entity.Product;
 import lombok.Data;
 

@@ -1,5 +1,7 @@
 package com.miyostore.cartservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonView;
+import com.miyostore.common.config.JsonViews;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -26,6 +28,7 @@ public class CartResponse {
         private String productName;
         private Map<String, String> skuAttributes;
         private String imageUrl;
+        @JsonView(JsonViews.Admin.class)
         private String externalUrl;
         private Integer quantity;
 

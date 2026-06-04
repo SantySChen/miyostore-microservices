@@ -1,5 +1,7 @@
 package com.miyostore.orderservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonView;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.orderservice.entity.Order;
 import lombok.Data;
 
@@ -37,6 +39,7 @@ public class OrderResponse {
         private BigDecimal unitPrice;
         private Integer quantity;
         private BigDecimal subtotal;
+        @JsonView(JsonViews.Admin.class)
         private String externalUrl;
     }
 }

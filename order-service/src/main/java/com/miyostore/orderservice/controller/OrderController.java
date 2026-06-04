@@ -1,5 +1,7 @@
 package com.miyostore.orderservice.controller;
 
+import com.fasterxml.jackson.annotation.JsonView;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.common.response.ApiResponse;
 import com.miyostore.orderservice.dto.CreateOrderRequest;
 import com.miyostore.orderservice.dto.OrderResponse;
@@ -24,6 +26,7 @@ public class OrderController {
 
     private final OrderService orderService;
 
+    @JsonView(JsonViews.Public.class)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<OrderResponse> createOrder(
@@ -34,6 +37,7 @@ public class OrderController {
                 orderService.createOrder(userId, userEmail, request));
     }
 
+    @JsonView(JsonViews.Public.class)
     @GetMapping
     public ApiResponse<Page<OrderResponse>> getOrders(
             @RequestHeader("X-User-Id") Long userId,
@@ -45,6 +49,7 @@ public class OrderController {
         return ApiResponse.ok(orderService.getOrders(userId, pageable));
     }
 
+    @JsonView(JsonViews.Public.class)
     @GetMapping("/{orderId}")
     public ApiResponse<OrderResponse> getOrderById(
             @RequestHeader("X-User-Id") Long userId,
@@ -52,6 +57,7 @@ public class OrderController {
         return ApiResponse.ok(orderService.getOrderById(userId, orderId));
     }
 
+    @JsonView(JsonViews.Public.class)
     @PatchMapping("/{orderId}/cancel")
     public ApiResponse<OrderResponse> cancelOrder(
             @RequestHeader("X-User-Id") Long userId,

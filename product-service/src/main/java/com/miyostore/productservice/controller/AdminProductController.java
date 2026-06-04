@@ -2,7 +2,7 @@ package com.miyostore.productservice.controller;
 
 import com.fasterxml.jackson.annotation.JsonView;
 import com.miyostore.common.response.ApiResponse;
-import com.miyostore.productservice.config.JsonViews;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.productservice.dto.ProductSummaryResponse;
 import com.miyostore.productservice.service.ProductService;
 import lombok.RequiredArgsConstructor;

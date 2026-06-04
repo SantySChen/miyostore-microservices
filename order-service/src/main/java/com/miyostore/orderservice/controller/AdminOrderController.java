@@ -1,5 +1,7 @@
 package com.miyostore.orderservice.controller;
 
+import com.fasterxml.jackson.annotation.JsonView;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.response.ApiResponse;
 import com.miyostore.orderservice.dto.OrderResponse;
@@ -30,6 +32,7 @@ public class AdminOrderController {
         }
     }
 
+    @JsonView(JsonViews.Admin.class)
     @GetMapping
     public ApiResponse<Page<OrderResponse>> getAllOrders(
             @RequestHeader("X-User-Roles") String rolesHeader,
@@ -39,6 +42,7 @@ public class AdminOrderController {
         return ApiResponse.ok(orderService.getAllOrders(status, pageable));
     }
 
+    @JsonView(JsonViews.Admin.class)
     @GetMapping("/{orderId}")
     public ApiResponse<OrderResponse> getOrderById(
             @RequestHeader("X-User-Roles") String rolesHeader,
@@ -47,6 +51,7 @@ public class AdminOrderController {
         return ApiResponse.ok(orderService.getOrderByIdAdmin(orderId));
     }
 
+    @JsonView(JsonViews.Admin.class)
     @PatchMapping("/{orderId}/status")
     public ApiResponse<OrderResponse> updateOrderStatus(
             @RequestHeader("X-User-Roles") String rolesHeader,

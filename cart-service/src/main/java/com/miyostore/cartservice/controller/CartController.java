@@ -1,9 +1,11 @@
 package com.miyostore.cartservice.controller;
 
+import com.fasterxml.jackson.annotation.JsonView;
 import com.miyostore.cartservice.dto.AddCartItemRequest;
 import com.miyostore.cartservice.dto.CartResponse;
 import com.miyostore.cartservice.dto.UpdateCartItemRequest;
 import com.miyostore.cartservice.service.CartService;
+import com.miyostore.common.config.JsonViews;
 import com.miyostore.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +22,14 @@ public class CartController {
 
     private final CartService cartService;
 
+    @JsonView(JsonViews.Public.class)
     @GetMapping
     public ApiResponse<CartResponse> getCart(
             @RequestHeader("X-User-Id") Long userId) {
         return ApiResponse.ok(cartService.getCart(userId));
     }
 
+    @JsonView(JsonViews.Public.class)
     @PostMapping("/items")
     public ApiResponse<CartResponse> addItem(
             @RequestHeader("X-User-Id") Long userId,
@@ -33,6 +37,7 @@ public class CartController {
         return ApiResponse.ok("Item added to cart", cartService.addItem(userId, request));
     }
 
+    @JsonView(JsonViews.Public.class)
     @PatchMapping("/items/{productId}/skus/{skuId}")
     public ApiResponse<CartResponse> updateItem(
             @RequestHeader("X-User-Id") Long userId,
@@ -42,6 +47,7 @@ public class CartController {
         return ApiResponse.ok("Cart updated", cartService.updateItem(userId, productId, skuId, request));
     }
 
+    @JsonView(JsonViews.Public.class)
     @DeleteMapping("/items/{productId}/skus/{skuId}")
     public ApiResponse<CartResponse> removeItem(
             @RequestHeader("X-User-Id") Long userId,

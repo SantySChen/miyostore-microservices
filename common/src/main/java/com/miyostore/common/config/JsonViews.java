@@ -1,4 +1,4 @@
-package com.miyostore.productservice.config;
+package com.miyostore.common.config;
 
 /**
  * Jackson JSON view markers.
