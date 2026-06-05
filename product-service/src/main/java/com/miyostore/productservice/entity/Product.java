@@ -50,8 +50,8 @@ public class Product {
     // e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]}
     private Map<String, List<String>> attributeOptions;
 
-    // Optional external link
-    private String externalUrl;
+    // Optional external links
+    private List<String> externalUrls;
 
     private List<Sku> skus;
 

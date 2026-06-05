@@ -32,7 +32,7 @@ public interface ProductServiceClient {
     record ProductResponse(
             String id,
             String name,
-            String externalUrl,
+            List<String> externalUrls,
             List<String> images,
             List<SkuResponse> skus
     ) {}

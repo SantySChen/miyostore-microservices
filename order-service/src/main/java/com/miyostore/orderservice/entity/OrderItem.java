@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -55,5 +56,9 @@ public class OrderItem {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
 
-    private String externalUrl;
+    @ElementCollection
+    @CollectionTable(name = "order_item_external_urls",
+            joinColumns = @JoinColumn(name = "order_item_id"))
+    @Column(name = "external_url")
+    private List<String> externalUrls;
 }

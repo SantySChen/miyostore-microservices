@@ -59,7 +59,7 @@ public class OrderServiceImpl implements OrderService {
                         .unitPrice(item.effectivePrice())
                         .quantity(item.quantity())
                         .subtotal(item.subtotal())
-                        .externalUrl(item.externalUrl())
+                        .externalUrls(item.externalUrls())
                         .build())
                 .collect(Collectors.toList());
 
@@ -226,7 +226,7 @@ public class OrderServiceImpl implements OrderService {
                         itemResponse.setUnitPrice(item.getUnitPrice());
                         itemResponse.setQuantity(item.getQuantity());
                         itemResponse.setSubtotal(item.getSubtotal());
-                        itemResponse.setExternalUrl(item.getExternalUrl());
+                        itemResponse.setExternalUrls(item.getExternalUrls());
                         return itemResponse;
                     })
                     .collect(Collectors.toList());

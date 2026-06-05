@@ -29,7 +29,7 @@ public class CartResponse {
         private Map<String, String> skuAttributes;
         private String imageUrl;
         @JsonView(JsonViews.Admin.class)
-        private String externalUrl;
+        private List<String> externalUrls;
         private Integer quantity;
 
         // Real-time data from product-service

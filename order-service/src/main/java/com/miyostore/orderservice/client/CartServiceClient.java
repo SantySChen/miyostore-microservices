@@ -37,7 +37,7 @@ public interface CartServiceClient {
             String productName,
             Map<String, String> skuAttributes,
             String imageUrl,
-            String externalUrl,
+            List<String> externalUrls,
             Integer quantity,
             BigDecimal originalPrice,
             BigDecimal effectivePrice,

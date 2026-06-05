@@ -24,7 +24,7 @@ public class ProductResponse {
     private List<String> images;
     /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} */
     private Map<String, List<String>> attributeOptions;
-    private String externalUrl;
+    private List<String> externalUrls;
     private List<SkuResponse> skus;
     private Boolean active;
     private LocalDateTime createdAt;

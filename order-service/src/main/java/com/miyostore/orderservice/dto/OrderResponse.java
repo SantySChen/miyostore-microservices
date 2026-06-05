@@ -40,6 +40,6 @@ public class OrderResponse {
         private Integer quantity;
         private BigDecimal subtotal;
         @JsonView(JsonViews.Admin.class)
-        private String externalUrl;
+        private List<String> externalUrls;
     }
 }

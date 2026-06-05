@@ -34,7 +34,7 @@ public class ProductRequest {
     /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} */
     private Map<String, List<String>> attributeOptions;
 
-    private String externalUrl;
+    private List<String> externalUrls;
 
     /** Controls whether the product is visible. Defaults to true. */
     private Boolean active;

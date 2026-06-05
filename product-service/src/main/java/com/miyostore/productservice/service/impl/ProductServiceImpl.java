@@ -369,7 +369,7 @@ public class ProductServiceImpl implements ProductService {
                 .tags(request.getTags())
                 .images(request.getImages())
                 .attributeOptions(attributeOptions)
-                .externalUrl(request.getExternalUrl())
+                .externalUrls(request.getExternalUrls())
                 .active(request.getActive() != null ? request.getActive() : true)
                 .skus(skus)
                 .build();
@@ -420,7 +420,7 @@ public class ProductServiceImpl implements ProductService {
         response.setTags(product.getTags());
         response.setImages(product.getImages());
         response.setAttributeOptions(product.getAttributeOptions());
-        response.setExternalUrl(product.getExternalUrl());
+        response.setExternalUrls(product.getExternalUrls());
         response.setActive(product.getActive());
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());
@@ -459,7 +459,7 @@ public class ProductServiceImpl implements ProductService {
         response.setBrand(product.getBrand());
         response.setImage(productImage);
         response.setAttributeOptions(product.getAttributeOptions());
-        response.setExternalUrl(product.getExternalUrl());
+        response.setExternalUrls(product.getExternalUrls());
         response.setSkus(skuSummaries);
         return response;
     }

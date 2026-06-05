@@ -26,9 +26,9 @@ public class ProductSummaryResponse {
     /** e.g. {"颜色": ["红色", "绿色"], "尺寸": ["S", "M", "L"]} — drives variant selectors on card. */
     private Map<String, List<String>> attributeOptions;
 
-    /** Optional external link (e.g. supplier or product page URL). */
+    /** Optional external links (e.g. supplier or product page URLs). */
     @JsonView(JsonViews.Admin.class)
-    private String externalUrl;
+    private List<String> externalUrls;
 
     private List<SkuSummary> skus;
 
