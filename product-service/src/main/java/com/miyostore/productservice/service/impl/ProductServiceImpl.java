@@ -103,6 +103,7 @@ public class ProductServiceImpl implements ProductService {
         Query query = new Query(
                 new Criteria().orOperator(
                         Criteria.where("name").regex(trimmed, "i"),
+                        Criteria.where("brand").regex(trimmed, "i"),
                         Criteria.where("tags").regex(trimmed, "i"),
                         Criteria.where("description").regex(trimmed, "i")
                 )
@@ -186,6 +187,7 @@ public class ProductServiceImpl implements ProductService {
         Query mongoQuery = new Query(
                 new Criteria().orOperator(
                         Criteria.where("name").regex(trimmed, "i"),
+                        Criteria.where("brand").regex(trimmed, "i"),
                         Criteria.where("tags").regex(trimmed, "i"),
                         Criteria.where("description").regex(trimmed, "i")
                 )
@@ -256,6 +258,9 @@ public class ProductServiceImpl implements ProductService {
 
         // Name match — highest priority
         if (p.getName() != null && p.getName().toLowerCase().contains(kw)) score += 1000;
+
+        // Brand match
+        if (p.getBrand() != null && p.getBrand().toLowerCase().contains(kw)) score += 700;
 
         // Tags match
         if (p.getTags() != null && p.getTags().stream().anyMatch(t -> t.toLowerCase().contains(kw))) score += 500;
