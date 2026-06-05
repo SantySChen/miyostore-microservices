@@ -16,6 +16,7 @@ import com.miyostore.productservice.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -129,9 +130,14 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public Page<ProductSummaryResponse> getProductSummaries(String categoryId, Pageable pageable) {
         List<Promotion> campaigns = promotionRepository.findAllCurrentlyActive(LocalDateTime.now());
+        // Default sort: updatedAt DESC (newest first); caller-supplied sort takes precedence
+        Pageable sorted = pageable.getSort().isSorted()
+                ? pageable
+                : PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        Sort.by(Sort.Direction.DESC, "updatedAt"));
         Page<Product> products = (categoryId != null)
-                ? productRepository.findByCategoryId(categoryId, pageable)
-                : productRepository.findAll(pageable);
+                ? productRepository.findByCategoryId(categoryId, sorted)
+                : productRepository.findAll(sorted);
         return products.map(p -> mapToSummary(p, campaigns));
     }
 
