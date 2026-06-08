@@ -4,6 +4,32 @@ spring:
 
   cloud:
     gateway:
+      # ── Reactor Netty HTTP client connection-pool settings ──────────────────
+      # These work in tandem with HttpClientConfig.java (Java-level config).
+      # maxIdleTime must be shorter than Render's idle-connection close timeout
+      # (~30 s) so the gateway evicts stale connections before they go zombie.
+      httpclient:
+        connect-timeout: 10000       # ms — TCP connect timeout
+        response-timeout: 60s        # end-to-end response timeout
+        pool:
+          type: ELASTIC
+          max-idle-time: 20s         # evict idle connections after 20 s
+          eviction-interval: 30s     # background sweep every 30 s
+
+      # ── Global default filters ───────────────────────────────────────────────
+      # Retry idempotent GET requests once on IOException (Connection reset,
+      # premature close, etc.) — these are safe to replay automatically.
+      # POST/PUT/DELETE are intentionally excluded.
+      default-filters:
+        - name: Retry
+          args:
+            retries: 2
+            methods: GET
+            series: SERVER_ERROR
+            exceptions:
+              - java.io.IOException
+              - java.net.ConnectException
+
       routes:
         # ── Auth (public) ──────────────────────────────────────────────
         - id: user-service-auth
