@@ -68,5 +68,11 @@ public class AdminProductController {
     public ApiResponse<List<ProductSummaryResponse>> searchProducts(@RequestParam String keyword) {
         return ApiResponse.ok(productService.searchProducts(keyword));
     }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteProduct(@PathVariable String id) {
+        productService.deleteProduct(id);
+        return ApiResponse.ok("Product deleted", null);
+    }
 }
 
