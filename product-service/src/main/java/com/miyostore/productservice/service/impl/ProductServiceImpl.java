@@ -314,12 +314,24 @@ public class ProductServiceImpl implements ProductService {
 
         collectAllImageUrls(existing).stream()
                 .filter(url -> !newUrls.contains(url))
-                .forEach(url -> r2Service.deleteByPublicUrl(url));
+                .forEach(url -> {
+                    try {
+                        r2Service.deleteByPublicUrl(url);
+                    } catch (Exception e) {
+                        log.warn("Failed to delete removed R2 image, skipping (url={}): {}", url, e.getMessage());
+                    }
+                });
     }
 
     /** Deletes every R2 image belonging to the product (product images + all SKU images). */
     private void deleteAllProductImages(Product product) {
-        collectAllImageUrls(product).forEach(url -> r2Service.deleteByPublicUrl(url));
+        collectAllImageUrls(product).forEach(url -> {
+            try {
+                r2Service.deleteByPublicUrl(url);
+            } catch (Exception e) {
+                log.warn("Failed to delete R2 image, skipping (url={}): {}", url, e.getMessage());
+            }
+        });
     }
 
     /** Collects all image URLs from a product: main images + all SKU imageUrls. */
