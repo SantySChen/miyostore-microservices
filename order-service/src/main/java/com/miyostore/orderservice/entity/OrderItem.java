@@ -59,6 +59,6 @@ public class OrderItem {
     @ElementCollection
     @CollectionTable(name = "order_item_external_urls",
             joinColumns = @JoinColumn(name = "order_item_id"))
-    @Column(name = "external_url")
+    @Column(name = "external_url", columnDefinition = "TEXT")
     private List<String> externalUrls;
 }
