@@ -1,6 +1,5 @@
 package com.miyostore.orderservice.service.impl;
 
-import com.miyostore.common.event.OrderPlacedEvent;
 import com.miyostore.common.exception.BusinessException;
 import com.miyostore.common.exception.ResourceNotFoundException;
 import com.miyostore.orderservice.client.CartServiceClient;
@@ -10,11 +9,12 @@ import com.miyostore.orderservice.dto.OrderResponse;
 import com.miyostore.orderservice.dto.UpdateOrderStatusRequest;
 import com.miyostore.orderservice.entity.Order;
 import com.miyostore.orderservice.entity.OrderItem;
-import com.miyostore.orderservice.messaging.OrderEventPublisher;
+import com.miyostore.orderservice.messaging.OrderCreatedApplicationEvent;
 import com.miyostore.orderservice.repository.OrderRepository;
 import com.miyostore.orderservice.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final CartServiceClient cartServiceClient;
-    private final OrderEventPublisher eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final ProductServiceClient productServiceClient;
 
     @Override
@@ -80,33 +80,26 @@ public class OrderServiceImpl implements OrderService {
 
         Order saved = orderRepository.save(order);
 
-        // Clear cart after order placed
-        try {
-            cartServiceClient.clearCart(userId);
-        } catch (Exception e) {
-            log.warn("Failed to clear cart for userId={}: {}", userId, e.getMessage());
-        }
-
-        // Publish event to notify user via email
-        List<OrderPlacedEvent.OrderItemDetail> itemDetails = saved.getItems().stream()
-                .map(item -> OrderPlacedEvent.OrderItemDetail.builder()
-                        .productName(item.getProductName())
-                        .quantity(item.getQuantity())
-                        .subtotal(item.getSubtotal())
-                        .build())
+        // Build snapshot list from in-memory items (safe — no lazy-load needed)
+        List<OrderCreatedApplicationEvent.ItemSnapshot> snapshots = saved.getItems().stream()
+                .map(item -> new OrderCreatedApplicationEvent.ItemSnapshot(
+                        item.getProductName(), item.getQuantity(), item.getSubtotal()))
                 .collect(Collectors.toList());
 
-        eventPublisher.publishOrderPlaced(OrderPlacedEvent.builder()
-                .orderId(saved.getId())
-                .userId(userId)
-                .userEmail(userEmail)
-                .totalAmount(saved.getTotalAmount())
-                .items(itemDetails)
-                .shippingAddress(saved.getShippingAddress())
-                .contactName(saved.getContactName())
-                .phoneCountryCode(saved.getPhoneCountryCode())
-                .phoneNumber(saved.getPhoneNumber())
-                .build());
+        // Publish internal Spring event — side effects (clearCart + RabbitMQ) run
+        // in OrderPostCommitHandler AFTER this transaction commits, so they can NEVER
+        // cause a DB rollback even if RabbitMQ is temporarily unreachable.
+        applicationEventPublisher.publishEvent(new OrderCreatedApplicationEvent(
+                this,
+                saved.getId(),
+                userId,
+                userEmail,
+                saved.getTotalAmount(),
+                saved.getShippingAddress(),
+                saved.getContactName(),
+                saved.getPhoneCountryCode(),
+                saved.getPhoneNumber(),
+                snapshots));
 
         return mapToResponse(saved);
     }
